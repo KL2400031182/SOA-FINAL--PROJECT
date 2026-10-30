@@ -1,0 +1,1053 @@
+{
+  "info": {
+    "_postman_id": "precision-auto-care-ps024",
+    "name": "PrecisionAuto Care - Full API Collection",
+    "description": "Complete Postman collection for PrecisionAuto Care (PS024) microservices.\n\n## Base URL\nAll requests go through the API Gateway at: `http://localhost:8080`\n\n## Authentication\n1. Run **POST /api/auth/login** first\n2. Copy the `token` from the response\n3. Set it as the collection variable `jwt_token`\n4. All protected requests will automatically use `Bearer {{jwt_token}}`\n\n## Demo Credentials\n- ADMIN: admin@precisionauto.com / password123\n- TECHNICIAN: tech@precisionauto.com / password123\n- CUSTOMER: customer@precisionauto.com / password123",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base_url",
+      "value": "http://localhost:8080",
+      "type": "string",
+      "description": "API Gateway base URL"
+    },
+    {
+      "key": "jwt_token",
+      "value": "",
+      "type": "string",
+      "description": "JWT token obtained after login. Auto-set by the Login request script."
+    },
+    {
+      "key": "user_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "vehicle_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "appointment_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "record_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "invoice_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "payment_id",
+      "value": "1",
+      "type": "string"
+    },
+    {
+      "key": "customer_id",
+      "value": "3",
+      "type": "string",
+      "description": "Default customer ID (user ID of the seeded customer)"
+    }
+  ],
+  "auth": {
+    "type": "bearer",
+    "bearer": [
+      {
+        "key": "token",
+        "value": "{{jwt_token}}",
+        "type": "string"
+      }
+    ]
+  },
+  "item": [
+    {
+      "name": "🔐 Auth Service",
+      "description": "Authentication, registration, user management via API Gateway → Auth Service (port 8081)",
+      "item": [
+        {
+          "name": "Register New User",
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"John Doe\",\n  \"email\": \"john.doe@example.com\",\n  \"password\": \"password123\",\n  \"phone\": \"9876543210\",\n  \"role\": \"CUSTOMER\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/register",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "register"]
+            },
+            "description": "Register a new user. Role must be one of: ADMIN, TECHNICIAN, CUSTOMER"
+          }
+        },
+        {
+          "name": "Login (Admin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('jwt_token', json.token);",
+                  "  console.log('✅ JWT token saved to collection variable: jwt_token');",
+                  "} else {",
+                  "  console.log('⚠️ No token found in response');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"admin@precisionauto.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            },
+            "description": "Login as Admin. The test script auto-saves the JWT token to {{jwt_token}}."
+          }
+        },
+        {
+          "name": "Login (Technician)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('jwt_token', json.token);",
+                  "  console.log('✅ JWT token saved: ' + json.token.substring(0,30) + '...');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"tech@precisionauto.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Login (Customer)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.token) {",
+                  "  pm.collectionVariables.set('jwt_token', json.token);",
+                  "  console.log('✅ JWT token saved: ' + json.token.substring(0,30) + '...');",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"customer@precisionauto.com\",\n  \"password\": \"password123\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/login",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "login"]
+            }
+          }
+        },
+        {
+          "name": "Get Current User (Me)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/me",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "me"]
+            },
+            "description": "Returns the profile of the currently authenticated user (from JWT)."
+          }
+        },
+        {
+          "name": "Get All Users",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users"]
+            },
+            "description": "List all users. Optionally filter by role."
+          }
+        },
+        {
+          "name": "Get All Users by Role (TECHNICIAN)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users?role=TECHNICIAN",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users"],
+              "query": [{ "key": "role", "value": "TECHNICIAN" }]
+            }
+          }
+        },
+        {
+          "name": "Get All Users by Role (CUSTOMER)",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users?role=CUSTOMER",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users"],
+              "query": [{ "key": "role", "value": "CUSTOMER" }]
+            }
+          }
+        },
+        {
+          "name": "Get User by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users", "{{user_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update User",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Updated Name\",\n  \"email\": \"updated@example.com\",\n  \"phone\": \"9999999999\",\n  \"role\": \"CUSTOMER\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/api/auth/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users", "{{user_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete User",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/api/auth/users/{{user_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["api", "auth", "users", "{{user_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🚗 Vehicles",
+      "description": "Vehicle profile management via API Gateway → Booking Service (port 8082)",
+      "item": [
+        {
+          "name": "Create Vehicle",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.id) {",
+                  "  pm.collectionVariables.set('vehicle_id', json.id);",
+                  "  console.log('✅ vehicle_id set to: ' + json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"registrationNumber\": \"TN01AB1234\",\n  \"make\": \"Toyota\",\n  \"model\": \"Camry\",\n  \"year\": 2021,\n  \"fuelType\": \"Petrol\",\n  \"mileage\": 25000,\n  \"vin\": \"1HGBH41JXMN109186\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/vehicles",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles"]
+            },
+            "description": "Register a new vehicle for a customer."
+          }
+        },
+        {
+          "name": "Get All Vehicles",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vehicles",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles"]
+            }
+          }
+        },
+        {
+          "name": "Get Vehicle by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{vehicle_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles", "{{vehicle_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Vehicles by Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vehicles/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Vehicle",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"registrationNumber\": \"TN01AB1234\",\n  \"make\": \"Toyota\",\n  \"model\": \"Camry\",\n  \"year\": 2021,\n  \"fuelType\": \"Petrol\",\n  \"mileage\": 30000,\n  \"vin\": \"1HGBH41JXMN109186\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{vehicle_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles", "{{vehicle_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Vehicle",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/vehicles/{{vehicle_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["vehicles", "{{vehicle_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📅 Appointments",
+      "description": "Appointment booking and management via API Gateway → Booking Service (port 8082)",
+      "item": [
+        {
+          "name": "Book Appointment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.id) {",
+                  "  pm.collectionVariables.set('appointment_id', json.id);",
+                  "  console.log('✅ appointment_id set to: ' + json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"vehicleId\": 1,\n  \"serviceType\": \"Oil Change\",\n  \"serviceDate\": \"2026-11-10\",\n  \"startTime\": \"09:00\",\n  \"endTime\": \"10:00\",\n  \"serviceBay\": \"BAY-1\",\n  \"technicianId\": 2,\n  \"status\": \"PENDING\",\n  \"notes\": \"Customer requested synthetic oil\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments"]
+            },
+            "description": "Book a new service appointment. Status options: PENDING, CONFIRMED, IN_PROGRESS, COMPLETED, CANCELLED"
+          }
+        },
+        {
+          "name": "Get All Appointments",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments"]
+            }
+          }
+        },
+        {
+          "name": "Get Appointment by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/{{appointment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "{{appointment_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Appointments by Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Appointments by Technician",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/technician/2",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "technician", "2"]
+            }
+          }
+        },
+        {
+          "name": "Update Appointment",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"vehicleId\": 1,\n  \"serviceType\": \"Full Service\",\n  \"serviceDate\": \"2026-11-12\",\n  \"startTime\": \"10:00\",\n  \"endTime\": \"12:00\",\n  \"serviceBay\": \"BAY-2\",\n  \"technicianId\": 2,\n  \"status\": \"CONFIRMED\",\n  \"notes\": \"Updated appointment - full service requested\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/{{appointment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "{{appointment_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Appointment Status",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/{{appointment_id}}/status?status=CONFIRMED&notes=Appointment confirmed by admin",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "{{appointment_id}}", "status"],
+              "query": [
+                { "key": "status", "value": "CONFIRMED", "description": "PENDING | CONFIRMED | IN_PROGRESS | COMPLETED | CANCELLED" },
+                { "key": "notes", "value": "Appointment confirmed by admin" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Assign Bay and Technician",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/{{appointment_id}}/assign?serviceBay=BAY-3&technicianId=2",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "{{appointment_id}}", "assign"],
+              "query": [
+                { "key": "serviceBay", "value": "BAY-3" },
+                { "key": "technicianId", "value": "2" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Cancel Appointment",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/bookings/appointments/{{appointment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["bookings", "appointments", "{{appointment_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "📋 Service Records",
+      "description": "Job cards, service logs & work orders via API Gateway → Record Service (port 8083)",
+      "item": [
+        {
+          "name": "Create Service Record",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.id) {",
+                  "  pm.collectionVariables.set('record_id', json.id);",
+                  "  console.log('✅ record_id set to: ' + json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": 1,\n  \"appointmentId\": 1,\n  \"technicianId\": 2,\n  \"serviceDate\": \"2026-11-10\",\n  \"mileage\": 30500,\n  \"serviceType\": \"Oil Change\",\n  \"description\": \"Changed engine oil and oil filter. Topped up coolant.\",\n  \"partsUsed\": \"Castrol GTX 5W-30 (4L), Oil Filter - Bosch F026407233\",\n  \"laborHours\": 1.5,\n  \"technicianNotes\": \"Brake pads at 30% - recommend replacement next service\",\n  \"status\": \"COMPLETED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/records",
+              "host": ["{{base_url}}"],
+              "path": ["records"]
+            }
+          }
+        },
+        {
+          "name": "Get All Service Records",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/records",
+              "host": ["{{base_url}}"],
+              "path": ["records"]
+            }
+          }
+        },
+        {
+          "name": "Get Record by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/records/{{record_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["records", "{{record_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Records by Vehicle",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/records/vehicle/{{vehicle_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["records", "vehicle", "{{vehicle_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Update Service Record",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"vehicleId\": 1,\n  \"appointmentId\": 1,\n  \"technicianId\": 2,\n  \"serviceDate\": \"2026-11-10\",\n  \"mileage\": 30600,\n  \"serviceType\": \"Oil Change + Brake Inspection\",\n  \"description\": \"Changed engine oil, oil filter and inspected brakes.\",\n  \"partsUsed\": \"Castrol GTX 5W-30 (4L), Oil Filter\",\n  \"laborHours\": 2.0,\n  \"technicianNotes\": \"Brakes inspected, pads replaced.\",\n  \"status\": \"COMPLETED\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/records/{{record_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["records", "{{record_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Delete Service Record",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/records/{{record_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["records", "{{record_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "🧾 Billing / Invoices",
+      "description": "Invoice management via API Gateway → Billing Service (port 8084)",
+      "item": [
+        {
+          "name": "Create Invoice",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.id) {",
+                  "  pm.collectionVariables.set('invoice_id', json.id);",
+                  "  console.log('✅ invoice_id set to: ' + json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"customerId\": 3,\n  \"vehicleId\": 1,\n  \"appointmentId\": 1,\n  \"serviceRecordId\": 1,\n  \"invoiceDate\": \"2026-11-10\",\n  \"laborCost\": 750.00,\n  \"partsCost\": 350.00,\n  \"serviceCharge\": 150.00,\n  \"tax\": 112.50,\n  \"discount\": 50.00\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/billing/invoices",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Get All Invoices",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/invoices",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices"]
+            }
+          }
+        },
+        {
+          "name": "Get Invoice by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/invoices/{{invoice_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices", "{{invoice_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Invoices by Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/invoices/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Invoice by Appointment",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/invoices/appointment/{{appointment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices", "appointment", "{{appointment_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Mark Invoice as Paid",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"paymentStatus\": \"PAID\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/billing/invoices/{{invoice_id}}/payment",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices", "{{invoice_id}}", "payment"]
+            }
+          }
+        },
+        {
+          "name": "Delete Invoice",
+          "request": {
+            "method": "DELETE",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/invoices/{{invoice_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "invoices", "{{invoice_id}}"]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "💳 Payments",
+      "description": "Payment processing & receipts via API Gateway → Billing Service (port 8084) and Payment Service (port 8085)",
+      "item": [
+        {
+          "name": "Process Payment",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "exec": [
+                  "var json = pm.response.json();",
+                  "if (json.id) {",
+                  "  pm.collectionVariables.set('payment_id', json.id);",
+                  "  console.log('✅ payment_id set to: ' + json.id);",
+                  "}"
+                ],
+                "type": "text/javascript"
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"invoiceId\": 1,\n  \"customerId\": 3,\n  \"amount\": 1312.50,\n  \"paymentMethod\": \"UPI\",\n  \"transactionId\": \"TXN20261110001\",\n  \"payerName\": \"Customer User\",\n  \"payerEmail\": \"customer@precisionauto.com\",\n  \"notes\": \"Payment via UPI\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/billing/payments",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments"]
+            },
+            "description": "Process a payment. paymentMethod: UPI, CASH, CARD, BANK_TRANSFER, etc."
+          }
+        },
+        {
+          "name": "Get All Payment Receipts",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/receipts",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "receipts"]
+            }
+          }
+        },
+        {
+          "name": "Get Receipts by Customer",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/customer/{{customer_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "customer", "{{customer_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Receipts by Invoice",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/invoice/{{invoice_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "invoice", "{{invoice_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Get Receipt by Receipt Number",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/receipts/RCP-001",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "receipts", "RCP-001"]
+            }
+          }
+        },
+        {
+          "name": "Get Receipt by ID",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/receipts/id/{{payment_id}}",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "receipts", "id", "{{payment_id}}"]
+            }
+          }
+        },
+        {
+          "name": "Filter Receipts by Status",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/receipts?status=SUCCESS",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "receipts"],
+              "query": [
+                { "key": "status", "value": "SUCCESS", "description": "PENDING | SUCCESS | FAILED | REFUNDED" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Filter Receipts by Date Range",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/receipts?startDate=2026-11-01&endDate=2026-11-30",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "receipts"],
+              "query": [
+                { "key": "startDate", "value": "2026-11-01" },
+                { "key": "endDate", "value": "2026-11-30" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Payment Status (JSON Body)",
+          "request": {
+            "method": "PUT",
+            "header": [
+              { "key": "Content-Type", "value": "application/json" }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"status\": \"SUCCESS\",\n  \"notes\": \"Payment confirmed by bank\"\n}",
+              "options": { "raw": { "language": "json" } }
+            },
+            "url": {
+              "raw": "{{base_url}}/billing/payments/{{payment_id}}/status",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "{{payment_id}}", "status"]
+            },
+            "description": "Status values: PENDING, SUCCESS, FAILED, REFUNDED"
+          }
+        },
+        {
+          "name": "Update Payment Status (Query Params)",
+          "request": {
+            "method": "PUT",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/{{payment_id}}/status?status=REFUNDED&notes=Customer refund requested",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "{{payment_id}}", "status"],
+              "query": [
+                { "key": "status", "value": "REFUNDED" },
+                { "key": "notes", "value": "Customer refund requested" }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Get All Payment Statuses",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{base_url}}/billing/payments/statuses",
+              "host": ["{{base_url}}"],
+              "path": ["billing", "payments", "statuses"]
+            },
+            "description": "Returns all possible payment states: PENDING, SUCCESS, FAILED, REFUNDED"
+          }
+        }
+      ]
+    },
+    {
+      "name": "❤️ Health Checks",
+      "description": "Service health and Eureka dashboard checks",
+      "item": [
+        {
+          "name": "API Gateway Health",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8080/actuator/health",
+              "raw": "http://localhost:8080/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Auth Service Health (Direct)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8081/actuator/health",
+              "raw": "http://localhost:8081/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Booking Service Health (Direct)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8082/actuator/health",
+              "raw": "http://localhost:8082/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Record Service Health (Direct)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8083/actuator/health",
+              "raw": "http://localhost:8083/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Billing Service Health (Direct)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8084/actuator/health",
+              "raw": "http://localhost:8084/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Payment Service Health (Direct)",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8085/actuator/health",
+              "raw": "http://localhost:8085/actuator/health"
+            }
+          }
+        },
+        {
+          "name": "Eureka Dashboard",
+          "request": {
+            "auth": { "type": "noauth" },
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "http://localhost:8761",
+              "raw": "http://localhost:8761"
+            }
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+# Build and dependency directories
+**/target/
+**/node_modules/
+**/dist/
+**/build/
+
+# IDE and Editor settings
+.vscode/
+.idea/
+*.iml
+.settings/
+.project
+.classpath
+
+# Logs and databases
+*.log
+*.sqlite
+
+# OS generated files
+.DS_Store
+Thumbs.db
+
+# Temporary / staging directories
+_staging_backend/
+
+# Environment files
+.env
+.env.local
+.env.*.local
