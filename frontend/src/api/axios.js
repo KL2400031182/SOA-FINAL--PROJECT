@@ -20,8 +20,8 @@ const resolveBaseURL = () => {
     return 'http://localhost:8080';
   }
 
-  // Production deployment with reverse proxy (e.g., Nginx, ingress)
-  return '/api';
+  // Production cloud tunnel endpoint fallback
+  return 'https://communications-sheer-earning-forward.trycloudflare.com';
 };
 
 const API = axios.create({
