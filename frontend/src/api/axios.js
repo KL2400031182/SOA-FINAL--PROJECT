@@ -16,7 +16,7 @@ const resolveBaseURL = () => {
   }
 
   // Live Cloudflare production tunnel endpoint
-  return 'https://complex-insertion-kinase-jeans.trycloudflare.com';
+  return 'https://entrance-cult-figure-utility.trycloudflare.com';
 };
 
 const API = axios.create({
