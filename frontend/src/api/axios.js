@@ -1,11 +1,6 @@
 import axios from 'axios';
 
 const resolveBaseURL = () => {
-  // If explicitly configured via environment variable
-  if (import.meta.env.VITE_API_URL) {
-    return import.meta.env.VITE_API_URL.replace(/\/+$/, '');
-  }
-
   // In development mode, use Vite's proxy configured at '/api'
   if (import.meta.env.DEV) {
     return '/api';
@@ -20,7 +15,7 @@ const resolveBaseURL = () => {
     return 'http://localhost:8080';
   }
 
-  // Production cloud tunnel endpoint fallback
+  // Live Cloudflare production tunnel endpoint
   return 'https://supporters-qld-stocks-contrary.trycloudflare.com';
 };
 
