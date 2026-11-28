@@ -12,8 +12,12 @@ import {
   AlertTriangle, 
   CheckCircle, 
   Search,
-  Filter
+  Filter,
+  Headphones,
+  Ticket
 } from 'lucide-react';
+import { CustomerCareModal } from '../components/CustomerCareModal';
+import { findResolution, getCareResolutions } from '../utils/customerCareStore';
 
 export const InvoiceList = () => {
   const { user } = useContext(AuthContext);
@@ -22,6 +26,8 @@ export const InvoiceList = () => {
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PAID'
   const [searchTerm, setSearchTerm] = useState('');
+  const [careTarget, setCareTarget] = useState(null);
+  const [careVersion, setCareVersion] = useState(0);
 
   useEffect(() => {
     fetchInvoices();
@@ -378,13 +384,27 @@ export const InvoiceList = () => {
 
                       {/* Payment Status Badge */}
                       <td>
-                        <span className={`status-badge status-${inv.paymentStatus}`}>
-                          {inv.paymentStatus}
-                        </span>
+                        {(() => {
+                          const res = findResolution({ invoiceId: inv.id, appointmentId: inv.appointmentId });
+                          return (
+                            <>
+                              <span className={`status-badge status-${inv.paymentStatus}`}>
+                                {res?.type === 'REFUND' ? 'REFUNDED' : res?.type === 'COUPON' ? 'COUPON ISSUED' : inv.paymentStatus}
+                              </span>
+                              {res && (
+                                <div style={{ fontSize: '0.72rem', marginTop: '0.25rem', color: res.type === 'REFUND' ? '#1d4ed8' : '#047857', fontWeight: 600 }}>
+                                  {res.type === 'REFUND'
+                                    ? `Refund: ${res.refundRef}`
+                                    : `Coupon: ${res.couponCode} (Exp ${res.expiresAt})`}
+                                </div>
+                              )}
+                            </>
+                          );
+                        })()}
                       </td>
 
-                      {/* Action: Only Customers see Pay Now; Manager only sees Details */}
-                      <td style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                      {/* Action: Only Customers see Pay Now; Manager sees Details + Customer Care */}
+                      <td style={{ display: 'flex', gap: '0.45rem', alignItems: 'center', flexWrap: 'wrap' }}>
                         {user?.role === 'CUSTOMER' && isUnpaid && (
                           <Link 
                             to={`/payments?invoiceId=${inv.id}`} 
@@ -401,6 +421,24 @@ export const InvoiceList = () => {
                         >
                           <Eye size={14} /> Details
                         </Link>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCareTarget({
+                              invoiceId: inv.id,
+                              appointmentId: inv.appointmentId,
+                              invoiceNumber: inv.invoiceNumber,
+                              customerId: inv.customerId,
+                              customerName: cust?.name || `Customer #${inv.customerId}`,
+                              amount: inv.totalAmount,
+                              label: `Invoice ${inv.invoiceNumber} (${cust?.name || 'Customer'})`
+                            })
+                          }
+                          className="btn btn-primary"
+                          style={{ padding: '0.4rem 0.75rem', fontSize: '0.8rem', background: '#2563eb' }}
+                        >
+                          <Headphones size={14} /> Customer Care
+                        </button>
                       </td>
                     </tr>
                   );
@@ -410,6 +448,57 @@ export const InvoiceList = () => {
           </div>
         )}
       </div>
+
+      {/* Owner Live Payment, Refund & Coupon Updates Log */}
+      {(() => {
+        const allUpdates = getCareResolutions();
+        if (allUpdates.length === 0) return null;
+        return (
+          <div className="glass-panel" style={{ marginTop: '1.75rem' }}>
+            <div className="panel-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <Ticket size={20} color="#2563eb" />
+                <div>
+                  <h3 style={{ margin: 0, fontSize: '1.1rem' }}>Owner Log: Customer Care Refunds &amp; 1-Month Coupons</h3>
+                  <p style={{ margin: 0, fontSize: '0.82rem', color: 'var(--text-secondary)' }}>
+                    All refund &amp; coupon updates processed for customers
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+              {allUpdates.map((upd) => (
+                <div
+                  key={upd.id}
+                  style={{
+                    padding: '0.8rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: upd.type === 'REFUND' ? '#eff6ff' : '#ecfdf5',
+                    border: `1px solid ${upd.type === 'REFUND' ? '#bfdbfe' : '#a7f3d0'}`
+                  }}
+                >
+                  <strong style={{ color: '#0f172a', fontSize: '0.88rem' }}>{upd.summary}</strong>
+                  <div style={{ fontSize: '0.75rem', color: '#475569', marginTop: '0.2rem' }}>
+                    Customer: <strong>{upd.customerName || `#${upd.customerId}`}</strong> • Updated: {new Date(upd.createdAt).toLocaleString()} • By: {upd.actorRole}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
+
+      {careTarget && (
+        <CustomerCareModal
+          item={careTarget}
+          user={user}
+          onClose={() => setCareTarget(null)}
+          onResolved={() => {
+            setCareVersion((v) => v + 1);
+            fetchInvoices();
+          }}
+        />
+      )}
     </div>
   );
 };

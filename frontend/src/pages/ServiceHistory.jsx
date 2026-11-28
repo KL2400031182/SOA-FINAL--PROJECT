@@ -14,8 +14,17 @@ import {
   Filter, 
   PlusCircle, 
   Layers,
-  ArrowRight
+  ArrowRight,
+  Headphones,
+  X
 } from 'lucide-react';
+import { CustomerCareModal } from '../components/CustomerCareModal';
+import {
+  getDismissedCancels,
+  dismissCancelBanner,
+  findResolution,
+  getCareResolutions
+} from '../utils/customerCareStore';
 
 export const ServiceHistory = () => {
   const { user } = useContext(AuthContext);
@@ -24,6 +33,9 @@ export const ServiceHistory = () => {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'SUCCESS' | 'FAILED'
+  const [dismissedCancels, setDismissedCancels] = useState(() => getDismissedCancels());
+  const [careTarget, setCareTarget] = useState(null);
+  const [resolutionsVersion, setResolutionsVersion] = useState(0);
 
   useEffect(() => {
     fetchRecords();
@@ -122,7 +134,14 @@ export const ServiceHistory = () => {
   );
 
   const waitingAppts = appointments.filter((a) => isWaitingStatus(a.status) || (a.notes && a.notes.includes('[WAITING:')));
-  const cancelledAppts = appointments.filter((a) => a.status === 'CANCELLED');
+  const cancelledAppts = appointments.filter(
+    (a) => a.status === 'CANCELLED' && !dismissedCancels.includes(String(a.id))
+  );
+
+  const handleDismissCancel = (apptId) => {
+    dismissCancelBanner(apptId);
+    setDismissedCancels(getDismissedCancels());
+  };
 
   const successfulRecords = records.filter(
     (r) => r.status === 'CONFIRMED' || r.status === 'COMPLETED' || r.status === 'PAID'
@@ -178,9 +197,30 @@ export const ServiceHistory = () => {
                         ? `Appointment Cancelled by Technician (Booking #${ca.id} — ${ca.serviceType})`
                         : `Cancelled Appointment (Booking #${ca.id} — ${ca.serviceType})`}
                     </strong>
-                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b91c1c', background: '#fee2e2', padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
-                      {ca.serviceDate}
-                    </span>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b91c1c', background: '#fee2e2', padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
+                        {ca.serviceDate}
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => handleDismissCancel(ca.id)}
+                        title="Dismiss cancellation notice"
+                        style={{
+                          background: '#fee2e2',
+                          color: '#991b1b',
+                          border: '1px solid #fecaca',
+                          borderRadius: '50%',
+                          width: '26px',
+                          height: '26px',
+                          display: 'flex',
+                          alignItems: 'center',
+                          justifyContent: 'center',
+                          cursor: 'pointer'
+                        }}
+                      >
+                        <X size={14} />
+                      </button>
+                    </div>
                   </div>
                   <p style={{ margin: 0, color: '#7f1d1d', fontSize: '0.88rem', lineHeight: 1.5 }}>
                     {cleanReason || 'We sincerely apologize for the inconvenience. This appointment was cancelled. Please feel free to reschedule at your earliest convenience.'}
@@ -250,9 +290,16 @@ export const ServiceHistory = () => {
         </div>
       )}
 
-      {/* Overview Metric Cards */}
+      {/* Overview Metric Cards (Clickable Filters) */}
       <div className="grid-metrics" style={{ marginBottom: '2rem' }}>
-        <div className="metric-card">
+        <div
+          className="metric-card"
+          onClick={() => setActiveFilter('ALL')}
+          style={{
+            cursor: 'pointer',
+            border: activeFilter === 'ALL' ? '2px solid var(--accent-primary)' : undefined
+          }}
+        >
           <div className="metric-header">
             <span className="metric-title">Total Service Logs</span>
             <div className="metric-icon" style={{ background: 'var(--accent-blue-subtle)', color: 'var(--accent-primary)' }}>
@@ -261,11 +308,18 @@ export const ServiceHistory = () => {
           </div>
           <div className="metric-value">{records.length}</div>
           <div className="metric-footer" style={{ color: 'var(--text-secondary)' }}>
-            {user?.role === 'CUSTOMER' ? 'Your personal vehicle service logs' : 'All garage bookings and payment attempts'}
+            {user?.role === 'CUSTOMER' ? 'Click to view all service logs' : 'All garage bookings and payment attempts'}
           </div>
         </div>
 
-        <div className="metric-card">
+        <div
+          className="metric-card"
+          onClick={() => setActiveFilter('SUCCESS')}
+          style={{
+            cursor: 'pointer',
+            border: activeFilter === 'SUCCESS' ? '2px solid var(--accent-success)' : undefined
+          }}
+        >
           <div className="metric-header">
             <span className="metric-title">Successful & Confirmed</span>
             <div className="metric-icon" style={{ background: '#ecfdf5', color: '#047857' }}>
@@ -276,11 +330,18 @@ export const ServiceHistory = () => {
             {successfulRecords.length}
           </div>
           <div className="metric-footer" style={{ color: 'var(--accent-success)' }}>
-            ✓ Cleared services & reserved bays
+            ✓ Click to view cleared &amp; confirmed services
           </div>
         </div>
 
-        <div className="metric-card">
+        <div
+          className="metric-card"
+          onClick={() => setActiveFilter('FAILED')}
+          style={{
+            cursor: 'pointer',
+            border: activeFilter === 'FAILED' ? '2px solid var(--accent-danger)' : undefined
+          }}
+        >
           <div className="metric-header">
             <span className="metric-title">Failed / Timeout Sessions</span>
             <div className="metric-icon" style={{ background: '#fef2f2', color: '#dc2626' }}>
@@ -291,7 +352,7 @@ export const ServiceHistory = () => {
             {failedRecords.length}
           </div>
           <div className="metric-footer" style={{ color: failedRecords.length > 0 ? 'var(--accent-danger)' : 'var(--text-secondary)' }}>
-            {failedRecords.length > 0 ? '2:50 timer expired / payment cancelled' : 'Zero failed attempts'}
+            {failedRecords.length > 0 ? 'Click to view cancelled / refund options' : 'Zero failed attempts'}
           </div>
         </div>
       </div>
@@ -432,7 +493,29 @@ export const ServiceHistory = () => {
                       </td>
                       <td>{r.serviceDate}</td>
                       <td style={{ fontSize: '0.825rem', color: isFailed ? '#b91c1c' : 'var(--text-secondary)', maxWidth: '320px' }}>
-                        {r.description || r.technicianNotes || 'Standard service log'}
+                        <div>{r.description || r.technicianNotes || 'Standard service log'}</div>
+                        {(() => {
+                          const res = findResolution({ appointmentId: r.appointmentId, recordId: r.id });
+                          if (!res) return null;
+                          return (
+                            <div
+                              style={{
+                                marginTop: '0.4rem',
+                                padding: '0.3rem 0.55rem',
+                                borderRadius: '6px',
+                                fontSize: '0.75rem',
+                                fontWeight: 700,
+                                background: res.type === 'REFUND' ? '#eff6ff' : '#ecfdf5',
+                                color: res.type === 'REFUND' ? '#1d4ed8' : '#047857',
+                                border: `1px solid ${res.type === 'REFUND' ? '#bfdbfe' : '#a7f3d0'}`
+                              }}
+                            >
+                              {res.type === 'REFUND'
+                                ? `✓ Refund Update: ₹${res.amount.toLocaleString('en-IN')} to same account (${res.refundRef})`
+                                : `🎟️ Coupon: ${res.couponCode} (Exp: ${res.expiresAt})`}
+                            </div>
+                          );
+                        })()}
                       </td>
                       <td>
                         <span
@@ -449,13 +532,32 @@ export const ServiceHistory = () => {
                       </td>
                       <td>
                         {isFailed ? (
-                          <Link
-                            to="/book-service"
-                            className="btn btn-primary"
-                            style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem', background: 'var(--accent-primary)' }}
-                          >
-                            <RotateCcw size={14} /> Retry Booking
-                          </Link>
+                          <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setCareTarget({
+                                  appointmentId: r.appointmentId,
+                                  recordId: r.id,
+                                  customerId: user?.id,
+                                  customerName: user?.name,
+                                  amount: 2500,
+                                  label: `${r.serviceType} (${r.serviceDate})`
+                                })
+                              }
+                              className="btn btn-primary"
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', background: '#2563eb' }}
+                            >
+                              <Headphones size={13} /> Customer Care
+                            </button>
+                            <Link
+                              to="/book-service"
+                              className="btn btn-secondary"
+                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                            >
+                              <RotateCcw size={13} /> Retry
+                            </Link>
+                          </div>
                         ) : (
                           <Link
                             to={r.vehicleId ? `/vehicles/${r.vehicleId}` : (user?.role === 'CUSTOMER' ? '/vehicles' : '/appointments')}
@@ -474,6 +576,15 @@ export const ServiceHistory = () => {
           </div>
         )}
       </div>
+
+      {careTarget && (
+        <CustomerCareModal
+          item={careTarget}
+          user={user}
+          onClose={() => setCareTarget(null)}
+          onResolved={() => setResolutionsVersion((v) => v + 1)}
+        />
+      )}
     </div>
   );
 };

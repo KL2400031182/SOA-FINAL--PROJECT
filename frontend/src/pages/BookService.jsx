@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useContext, useRef } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import { useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { AuthContext } from '../context/AuthContext';
 import { Header } from '../components/Header';
 import API from '../api/axios';
+import { findValidCoupon, markCouponUsed } from '../utils/customerCareStore';
 import {
   Calendar,
   Clock,
@@ -169,6 +170,12 @@ export const BookService = () => {
   const [showSuccessModal, setShowSuccessModal] = useState(false);
   const [successBookingData, setSuccessBookingData] = useState(null);
   const [error, setError] = useState('');
+  const [searchParams] = useSearchParams();
+  const [couponCodeInput, setCouponCodeInput] = useState(() => searchParams.get('coupon') || '');
+  const [appliedCoupon, setAppliedCoupon] = useState(() => {
+    const paramCode = searchParams.get('coupon');
+    return paramCode ? findValidCoupon(paramCode) : null;
+  });
 
   useEffect(() => {
     fetchVehicles();
@@ -299,7 +306,9 @@ export const BookService = () => {
   const subtotal = singleServicesTotal + comboTotal;
   const workshopServiceCharge = subtotal > 0 ? 250 : 0;
   const taxAmount = (subtotal + workshopServiceCharge) * 0.18;
-  const grandTotal = Math.round(subtotal + workshopServiceCharge + taxAmount);
+  const rawTotal = Math.round(subtotal + workshopServiceCharge + taxAmount);
+  const couponDiscount = appliedCoupon ? Math.min(rawTotal, appliedCoupon.amount) : 0;
+  const grandTotal = Math.max(0, rawTotal - couponDiscount);
 
   // Validation before going to Step 2 (Payment)
   const handleProceedToPayment = (e) => {
@@ -330,7 +339,7 @@ export const BookService = () => {
   // Execute payment & complete booking
   const handleCompleteBooking = async (e) => {
     e.preventDefault();
-    if (grandTotal <= 0) return;
+    if (grandTotal <= 0 && !appliedCoupon) return;
 
     setProcessingPayment(true);
     setError('');
@@ -395,6 +404,9 @@ export const BookService = () => {
       }
 
       // Stop timer and trigger success modal
+      if (appliedCoupon) {
+        markCouponUsed(appliedCoupon.code);
+      }
       setTimerActive(false);
       setSuccessBookingData({
         appointmentId: appointment.id,

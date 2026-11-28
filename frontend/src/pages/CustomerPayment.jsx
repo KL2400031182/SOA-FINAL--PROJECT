@@ -20,8 +20,12 @@ import {
   Smartphone,
   Banknote,
   Calendar,
-  Tag
+  Tag,
+  Headphones,
+  Ticket
 } from 'lucide-react';
+import { CustomerCareModal } from '../components/CustomerCareModal';
+import { findResolution, getCareResolutions, getCoupons } from '../utils/customerCareStore';
 
 export const CustomerPayment = () => {
   const { user } = useContext(AuthContext);
@@ -33,6 +37,8 @@ export const CustomerPayment = () => {
   const [loading, setLoading] = useState(true);
   const [selectedInvoice, setSelectedInvoice] = useState(null);
   const [viewingReceipt, setViewingReceipt] = useState(null);
+  const [careTarget, setCareTarget] = useState(null);
+  const [careVersion, setCareVersion] = useState(0);
   const [paymentMethod, setPaymentMethod] = useState('card');
   const [processing, setProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
@@ -426,24 +432,24 @@ export const CustomerPayment = () => {
         )}
       </div>
 
-      {/* SECTION 3: Payment History & Settled Invoices */}
-      <div className="glass-panel">
+      {/* SECTION 3: All Invoices, Previous Payments & Customer Care */}
+      <div className="glass-panel" style={{ marginBottom: '2rem' }}>
         <div className="panel-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
             <div style={{ background: '#ecfdf5', color: '#047857', padding: '0.5rem', borderRadius: 'var(--radius-md)', display: 'flex' }}>
               <CheckCircle size={20} />
             </div>
             <div>
-              <h3 style={{ fontSize: '1.15rem', margin: 0 }}>Settled Invoices</h3>
+              <h3 style={{ fontSize: '1.15rem', margin: 0 }}>All Previous &amp; Current Invoices ({invoices.length})</h3>
               <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
-                Historical garage service bills settled by your account
+                All paid, failed/cancelled, and refunded invoices — with 24×7 Customer Care &amp; Refund support
               </p>
             </div>
           </div>
         </div>
 
-        {paidInvoices.length === 0 ? (
-          <p style={{ color: 'var(--text-secondary)', padding: '1rem 0' }}>No past paid invoices found.</p>
+        {invoices.length === 0 ? (
+          <p style={{ color: 'var(--text-secondary)', padding: '1rem 0' }}>No invoices found.</p>
         ) : (
           <div className="custom-table-container">
             <table className="custom-table">
@@ -452,41 +458,125 @@ export const CustomerPayment = () => {
                   <th>Invoice Number</th>
                   <th>Date</th>
                   <th>Vehicle</th>
-                  <th>Labor</th>
-                  <th>Parts</th>
-                  <th>Total Paid</th>
-                  <th>Status</th>
-                  <th>Invoice</th>
+                  <th>Total</th>
+                  <th>Status / Refund Update</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {paidInvoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>{inv.invoiceNumber}</td>
-                    <td>{inv.invoiceDate}</td>
-                    <td>{inv.vehicleId ? `Vehicle #${inv.vehicleId}` : 'Vehicle Service'}</td>
-                    <td>₹{Math.round(inv.laborCost || 0).toLocaleString('en-IN')}</td>
-                    <td>₹{Math.round(inv.partsCost || 0).toLocaleString('en-IN')}</td>
-                    <td style={{ fontWeight: 700, color: 'var(--accent-success)' }}>₹{Math.round(inv.totalAmount || 0).toLocaleString('en-IN')}</td>
-                    <td>
-                      <span className="status-badge status-PAID">PAID</span>
-                    </td>
-                    <td>
-                      <Link
-                        to={`/invoices/${inv.id}`}
-                        className="btn btn-secondary"
-                        style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
-                      >
-                        <FileText size={14} /> Invoice Details
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {invoices.map((inv) => {
+                  const res = findResolution({ invoiceId: inv.id, appointmentId: inv.appointmentId });
+                  const isCancelled = inv.paymentStatus === 'CANCELLED';
+                  return (
+                    <tr key={inv.id} style={{ background: isCancelled ? '#fff5f5' : 'transparent' }}>
+                      <td style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>{inv.invoiceNumber}</td>
+                      <td>{inv.invoiceDate}</td>
+                      <td>{inv.vehicleId ? `Vehicle #${inv.vehicleId}` : 'Vehicle Service'}</td>
+                      <td style={{ fontWeight: 700, color: isCancelled ? '#b91c1c' : 'var(--accent-success)' }}>
+                        ₹{Math.round(inv.totalAmount || 0).toLocaleString('en-IN')}
+                      </td>
+                      <td>
+                        <span className={`status-badge status-${inv.paymentStatus}`}>
+                          {res?.type === 'REFUND' ? 'REFUNDED' : res?.type === 'COUPON' ? 'COUPON ISSUED' : inv.paymentStatus}
+                        </span>
+                        {res && (
+                          <div style={{ fontSize: '0.75rem', marginTop: '0.3rem', color: res.type === 'REFUND' ? '#1d4ed8' : '#047857', fontWeight: 600 }}>
+                            {res.type === 'REFUND'
+                              ? `✓ Refund to same account (${res.refundRef})`
+                              : `🎟️ Coupon ${res.couponCode} (Exp: ${res.expiresAt})`}
+                          </div>
+                        )}
+                      </td>
+                      <td style={{ display: 'flex', gap: '0.45rem', flexWrap: 'wrap' }}>
+                        <Link
+                          to={`/invoices/${inv.id}`}
+                          className="btn btn-secondary"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                        >
+                          <FileText size={13} /> Details
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setCareTarget({
+                              invoiceId: inv.id,
+                              appointmentId: inv.appointmentId,
+                              invoiceNumber: inv.invoiceNumber,
+                              customerId: user?.id,
+                              customerName: user?.name,
+                              amount: inv.totalAmount,
+                              label: `Invoice ${inv.invoiceNumber}`
+                            })
+                          }
+                          className="btn btn-primary"
+                          style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem', background: '#2563eb' }}
+                        >
+                          <Headphones size={13} /> Customer Care
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
         )}
       </div>
+
+      {/* SECTION 4: Payment, Refund & 1-Month Coupon Updates Log */}
+      {(() => {
+        const careUpdates = getCareResolutions().filter(
+          (r) => !user?.id || !r.customerId || String(r.customerId) === String(user.id)
+        );
+        if (careUpdates.length === 0) return null;
+        return (
+          <div className="glass-panel" style={{ marginBottom: '2rem' }}>
+            <div className="panel-header">
+              <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+                <div style={{ background: '#eff6ff', color: '#2563eb', padding: '0.5rem', borderRadius: 'var(--radius-md)', display: 'flex' }}>
+                  <Ticket size={20} />
+                </div>
+                <div>
+                  <h3 style={{ fontSize: '1.15rem', margin: 0 }}>Refund Updates &amp; 1-Month Re-Booking Coupons</h3>
+                  <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', margin: 0 }}>
+                    Live Customer Care updates synced with the garage owner
+                  </p>
+                </div>
+              </div>
+            </div>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '0.65rem' }}>
+              {careUpdates.map((upd) => (
+                <div
+                  key={upd.id}
+                  style={{
+                    padding: '0.85rem 1rem',
+                    borderRadius: 'var(--radius-md)',
+                    background: upd.type === 'REFUND' ? '#eff6ff' : '#ecfdf5',
+                    border: `1px solid ${upd.type === 'REFUND' ? '#bfdbfe' : '#a7f3d0'}`,
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    gap: '0.5rem'
+                  }}
+                >
+                  <div>
+                    <strong style={{ color: '#0f172a', fontSize: '0.9rem' }}>{upd.summary}</strong>
+                    <div style={{ fontSize: '0.75rem', color: '#475569' }}>
+                      Updated: {new Date(upd.createdAt).toLocaleString()} • By: {upd.actorRole}
+                    </div>
+                  </div>
+                  {upd.type === 'COUPON' && (
+                    <Link to={`/book-service?coupon=${upd.couponCode}`} className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}>
+                      Use Coupon Now
+                    </Link>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        );
+      })()}
 
       {/* CHECKOUT MODAL */}
       {selectedInvoice && (
@@ -888,6 +978,18 @@ export const CustomerPayment = () => {
             </div>
           </div>
         </div>
+      )}
+      {careTarget && (
+        <CustomerCareModal
+          item={careTarget}
+          user={user}
+          onClose={() => setCareTarget(null)}
+          onResolved={() => {
+            setCareVersion((v) => v + 1);
+            fetchCustomerInvoices();
+            fetchCustomerReceipts();
+          }}
+        />
       )}
     </div>
   );
