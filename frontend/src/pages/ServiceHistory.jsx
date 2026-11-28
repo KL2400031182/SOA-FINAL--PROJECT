@@ -23,7 +23,7 @@ import {
   getDismissedCancels,
   dismissCancelBanner,
   findResolution,
-  getCareResolutions
+  findValidCoupon
 } from '../utils/customerCareStore';
 
 export const ServiceHistory = () => {
@@ -58,61 +58,63 @@ export const ServiceHistory = () => {
       setAppointments(appts);
       setVehicles(vehs);
 
-      if (isCustomer) {
-        const myApptIds = new Set(appts.map((a) => a.id));
-        const myVehicleIds = new Set(vehs.map((v) => v.id));
-        const apptById = new Map(appts.map((a) => [a.id, a]));
+      const myApptIds = new Set(appts.map((a) => a.id));
+      const myVehicleIds = new Set(vehs.map((v) => v.id));
+      const apptById = new Map(appts.map((a) => [a.id, a]));
 
-        // Strictly keep records that belong to this customer's appointments or registered vehicles,
-        // and sync CANCELLED status + polite technician cancellation reason from the linked appointment
-        const customerRecords = allRecords
-          .filter(
+      const baseRecords = isCustomer
+        ? allRecords.filter(
             (r) =>
               (r.appointmentId && myApptIds.has(r.appointmentId)) ||
               (r.vehicleId && myVehicleIds.has(r.vehicleId))
           )
-          .map((r) => {
-            const linkedAppt = r.appointmentId ? apptById.get(r.appointmentId) : null;
-            if (linkedAppt && linkedAppt.status === 'CANCELLED') {
-              const cleanReason = (linkedAppt.notes || '')
-                .replace('[CANCELLED_BY_TECH] ', '')
-                .replace('[CANCELLED_BY_CUSTOMER] ', '');
-              return {
-                ...r,
-                status: 'CANCELLED',
-                cancelledByTech: (linkedAppt.notes || '').includes('[CANCELLED_BY_TECH]'),
-                description: cleanReason || 'Cancelled by Technician — We sincerely apologize for the inconvenience.'
-              };
-            }
-            return r;
-          });
+        : allRecords;
 
-        // Include any appointments for this customer not yet in service_records table
-        const coveredApptIds = new Set(customerRecords.map((r) => r.appointmentId).filter(Boolean));
-        const unrecordedAppts = appts
-          .filter((a) => !coveredApptIds.has(a.id))
-          .map((a) => {
-            const cleanNotes = (a.notes || '')
-              .replace('[CANCELLED_BY_TECH] ', '')
-              .replace('[CANCELLED_BY_CUSTOMER] ', '');
-            return {
-              id: `APPT-${a.id}`,
-              appointmentId: a.id,
-              vehicleId: a.vehicleId,
-              serviceType: a.serviceType,
-              serviceDate: a.serviceDate,
-              description: cleanNotes || `Scheduled appointment #${a.id} in ${a.serviceBay || 'Bay'} (${a.startTime || ''})`,
-              status: a.status === 'COMPLETED' ? 'COMPLETED' : (a.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED'),
-              cancelledByTech: (a.notes || '').includes('[CANCELLED_BY_TECH]'),
-              laborHours: 0,
-              technicianNotes: cleanNotes || 'Service appointment registered'
-            };
-          });
+      // Sync CANCELLED status + polite technician cancellation reason for ALL roles (Customer, Technician, Admin)
+      const syncedRecords = baseRecords.map((r) => {
+        const linkedAppt = r.appointmentId ? apptById.get(r.appointmentId) : null;
+        const careRes = findResolution({ appointmentId: r.appointmentId, recordId: r.id });
 
-        setRecords([...customerRecords, ...unrecordedAppts]);
-      } else {
-        setRecords(allRecords);
-      }
+        if ((linkedAppt && linkedAppt.status === 'CANCELLED') || careRes) {
+          const cleanReason = (linkedAppt?.notes || '')
+            .replace('[CANCELLED_BY_TECH] ', '')
+            .replace('[CANCELLED_BY_CUSTOMER] ', '');
+          return {
+            ...r,
+            status: 'CANCELLED',
+            cancelledByTech: (linkedAppt?.notes || '').includes('[CANCELLED_BY_TECH]'),
+            description:
+              cleanReason ||
+              r.description ||
+              'Cancelled by Technician — We sincerely apologize for the inconvenience.'
+          };
+        }
+        return r;
+      });
+
+      // Include any appointments not yet in service_records table (for all roles)
+      const coveredApptIds = new Set(syncedRecords.map((r) => r.appointmentId).filter(Boolean));
+      const unrecordedAppts = appts
+        .filter((a) => !coveredApptIds.has(a.id))
+        .map((a) => {
+          const cleanNotes = (a.notes || '')
+            .replace('[CANCELLED_BY_TECH] ', '')
+            .replace('[CANCELLED_BY_CUSTOMER] ', '');
+          return {
+            id: `APPT-${a.id}`,
+            appointmentId: a.id,
+            vehicleId: a.vehicleId,
+            serviceType: a.serviceType,
+            serviceDate: a.serviceDate,
+            description: cleanNotes || `Scheduled appointment #${a.id} in ${a.serviceBay || 'Bay'} (${a.startTime || ''})`,
+            status: a.status === 'COMPLETED' ? 'COMPLETED' : (a.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED'),
+            cancelledByTech: (a.notes || '').includes('[CANCELLED_BY_TECH]'),
+            laborHours: 0,
+            technicianNotes: cleanNotes || 'Service appointment registered'
+          };
+        });
+
+      setRecords([...syncedRecords, ...unrecordedAppts]);
     } catch (err) {
       console.error('Failed to fetch service history records:', err);
     } finally {
@@ -164,8 +166,8 @@ export const ServiceHistory = () => {
     <div>
       <Header title="Vehicle Service & Repair History" />
 
-      {/* Polite Cancellation Notices from Technician */}
-      {user?.role === 'CUSTOMER' && cancelledAppts.length > 0 && (
+      {/* Polite Cancellation Notices from Technician (visible to Customer & Admin) */}
+      {(user?.role === 'CUSTOMER' || user?.role === 'ADMIN') && cancelledAppts.length > 0 && (
         <div style={{ marginBottom: '1.5rem' }}>
           {cancelledAppts.map((ca) => {
             const isTechCancel = (ca.notes || '').includes('[CANCELLED_BY_TECH]');
@@ -512,6 +514,8 @@ export const ServiceHistory = () => {
                             >
                               {res.type === 'REFUND'
                                 ? `✓ Refund Update: ₹${res.amount.toLocaleString('en-IN')} to same account (${res.refundRef})`
+                                : (res.couponUsed || !findValidCoupon(res.couponCode))
+                                ? `✓ Coupon Completed: ${res.couponCode}`
                                 : `🎟️ Coupon: ${res.couponCode} (Exp: ${res.expiresAt})`}
                             </div>
                           );
