@@ -10,6 +10,16 @@ export const Appointments = () => {
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
   const [filterDate, setFilterDate] = useState('');
+  const [cancelTarget, setCancelTarget] = useState(null);
+  const [cancelReason, setCancelReason] = useState('');
+  const [cancelling, setCancelling] = useState(false);
+
+  const PRESET_REASONS = [
+    'Required spare parts are currently out of stock',
+    'Assigned technician is unexpectedly unavailable',
+    'Service bay is undergoing urgent maintenance',
+    'Schedule conflict — bay capacity reached'
+  ];
 
   useEffect(() => {
     fetchAppointments();
@@ -35,13 +45,34 @@ export const Appointments = () => {
     }
   };
 
-  const handleCancel = async (id) => {
-    if (!window.confirm('Are you sure you want to cancel this appointment?')) return;
+  const openCancelModal = (appt) => {
+    setCancelTarget(appt);
+    setCancelReason('');
+  };
+
+  const handleConfirmCancel = async (e) => {
+    e.preventDefault();
+    if (!cancelTarget || !cancelReason.trim()) return;
+    setCancelling(true);
     try {
-      await API.delete(`/bookings/appointments/${id}`);
+      const actor = user?.role === 'CUSTOMER' ? 'customer' : `our technician (${user?.name || 'Service Team'})`;
+      const politeNote =
+        user?.role === 'CUSTOMER'
+          ? `[CANCELLED_BY_CUSTOMER] Cancelled by customer. Reason: ${cancelReason.trim()}`
+          : `[CANCELLED_BY_TECH] We sincerely apologize for the inconvenience. Your appointment was respectfully cancelled by ${actor} due to: ${cancelReason.trim()}. Please feel free to reschedule at your earliest convenience.`;
+
+      await API.put(
+        `/bookings/appointments/${cancelTarget.id}/status`,
+        null,
+        { params: { status: 'CANCELLED', notes: politeNote } }
+      );
+      setCancelTarget(null);
+      setCancelReason('');
       fetchAppointments();
     } catch (err) {
       alert('Failed to cancel appointment.');
+    } finally {
+      setCancelling(false);
     }
   };
 
@@ -113,10 +144,15 @@ export const Appointments = () => {
                           ⏳ {a.notes.replace(/\[WAITING:\s*(.*?)\]/, '$1')}
                         </div>
                       )}
+                      {a.status === 'CANCELLED' && a.notes && (
+                        <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: '#b91c1c', background: '#fef2f2', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fecaca', maxWidth: '240px' }}>
+                          {a.notes.replace('[CANCELLED_BY_TECH] ', '').replace('[CANCELLED_BY_CUSTOMER] ', '')}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {a.status !== 'CANCELLED' && a.status !== 'COMPLETED' && (
-                        <button onClick={() => handleCancel(a.id)} className="btn btn-danger" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
+                        <button onClick={() => openCancelModal(a)} className="btn btn-danger" style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}>
                           <XCircle size={14} /> Cancel
                         </button>
                       )}
@@ -128,6 +164,98 @@ export const Appointments = () => {
           </div>
         )}
       </div>
+
+      {/* Cancel Reason Modal */}
+      {cancelTarget && (
+        <div
+          style={{
+            position: 'fixed',
+            inset: 0,
+            background: 'rgba(15, 23, 42, 0.55)',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            zIndex: 1000,
+            padding: '1rem'
+          }}
+        >
+          <div
+            className="glass-panel"
+            style={{
+              width: '100%',
+              maxWidth: '480px',
+              background: '#ffffff',
+              padding: '1.75rem',
+              borderRadius: 'var(--radius-lg)',
+              boxShadow: '0 20px 50px rgba(0,0,0,0.2)'
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem', marginBottom: '0.5rem' }}>
+              <XCircle size={22} color="#dc2626" />
+              <h3 style={{ margin: 0, color: '#0f172a' }}>Cancel Appointment #{cancelTarget.id}</h3>
+            </div>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginBottom: '1rem' }}>
+              Service: <strong>{cancelTarget.serviceType}</strong> ({cancelTarget.serviceDate})
+              <br />
+              Please enter a polite reason. This message will be shown directly to the customer in their Service History.
+            </p>
+
+            <form onSubmit={handleConfirmCancel}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.85rem' }}>
+                {PRESET_REASONS.map((preset) => (
+                  <button
+                    key={preset}
+                    type="button"
+                    onClick={() => setCancelReason(preset)}
+                    style={{
+                      fontSize: '0.75rem',
+                      padding: '0.3rem 0.6rem',
+                      borderRadius: '999px',
+                      border: cancelReason === preset ? '1px solid #dc2626' : '1px solid #cbd5e1',
+                      background: cancelReason === preset ? '#fef2f2' : '#f8fafc',
+                      color: cancelReason === preset ? '#b91c1c' : '#334155',
+                      cursor: 'pointer'
+                    }}
+                  >
+                    {preset}
+                  </button>
+                ))}
+              </div>
+
+              <label className="form-label" style={{ display: 'block', marginBottom: '0.4rem', fontWeight: 600 }}>
+                Why are you cancelling this appointment? *
+              </label>
+              <textarea
+                className="form-input"
+                rows={3}
+                required
+                placeholder="e.g., Required brake pads are out of stock until tomorrow..."
+                value={cancelReason}
+                onChange={(e) => setCancelReason(e.target.value)}
+                style={{ width: '100%', resize: 'vertical', marginBottom: '1.1rem' }}
+              />
+
+              <div style={{ display: 'flex', justifyContent: 'flex-end', gap: '0.65rem' }}>
+                <button
+                  type="button"
+                  onClick={() => setCancelTarget(null)}
+                  className="btn btn-secondary"
+                  disabled={cancelling}
+                >
+                  Keep Appointment
+                </button>
+                <button
+                  type="submit"
+                  className="btn btn-danger"
+                  disabled={cancelling || !cancelReason.trim()}
+                >
+                  <XCircle size={15} /> {cancelling ? 'Cancelling...' : 'Confirm Cancellation'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

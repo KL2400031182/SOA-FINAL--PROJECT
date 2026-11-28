@@ -49,29 +49,53 @@ export const ServiceHistory = () => {
       if (isCustomer) {
         const myApptIds = new Set(appts.map((a) => a.id));
         const myVehicleIds = new Set(vehs.map((v) => v.id));
+        const apptById = new Map(appts.map((a) => [a.id, a]));
 
-        // Strictly keep records that belong to this customer's appointments or registered vehicles
-        const customerRecords = allRecords.filter(
-          (r) =>
-            (r.appointmentId && myApptIds.has(r.appointmentId)) ||
-            (r.vehicleId && myVehicleIds.has(r.vehicleId))
-        );
+        // Strictly keep records that belong to this customer's appointments or registered vehicles,
+        // and sync CANCELLED status + polite technician cancellation reason from the linked appointment
+        const customerRecords = allRecords
+          .filter(
+            (r) =>
+              (r.appointmentId && myApptIds.has(r.appointmentId)) ||
+              (r.vehicleId && myVehicleIds.has(r.vehicleId))
+          )
+          .map((r) => {
+            const linkedAppt = r.appointmentId ? apptById.get(r.appointmentId) : null;
+            if (linkedAppt && linkedAppt.status === 'CANCELLED') {
+              const cleanReason = (linkedAppt.notes || '')
+                .replace('[CANCELLED_BY_TECH] ', '')
+                .replace('[CANCELLED_BY_CUSTOMER] ', '');
+              return {
+                ...r,
+                status: 'CANCELLED',
+                cancelledByTech: (linkedAppt.notes || '').includes('[CANCELLED_BY_TECH]'),
+                description: cleanReason || 'Cancelled by Technician — We sincerely apologize for the inconvenience.'
+              };
+            }
+            return r;
+          });
 
         // Include any appointments for this customer not yet in service_records table
         const coveredApptIds = new Set(customerRecords.map((r) => r.appointmentId).filter(Boolean));
         const unrecordedAppts = appts
           .filter((a) => !coveredApptIds.has(a.id))
-          .map((a) => ({
-            id: `APPT-${a.id}`,
-            appointmentId: a.id,
-            vehicleId: a.vehicleId,
-            serviceType: a.serviceType,
-            serviceDate: a.serviceDate,
-            description: a.notes || `Scheduled appointment #${a.id} in ${a.serviceBay || 'Bay'} (${a.startTime || ''})`,
-            status: a.status === 'COMPLETED' ? 'COMPLETED' : (a.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED'),
-            laborHours: 0,
-            technicianNotes: a.notes || 'Service appointment registered'
-          }));
+          .map((a) => {
+            const cleanNotes = (a.notes || '')
+              .replace('[CANCELLED_BY_TECH] ', '')
+              .replace('[CANCELLED_BY_CUSTOMER] ', '');
+            return {
+              id: `APPT-${a.id}`,
+              appointmentId: a.id,
+              vehicleId: a.vehicleId,
+              serviceType: a.serviceType,
+              serviceDate: a.serviceDate,
+              description: cleanNotes || `Scheduled appointment #${a.id} in ${a.serviceBay || 'Bay'} (${a.startTime || ''})`,
+              status: a.status === 'COMPLETED' ? 'COMPLETED' : (a.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED'),
+              cancelledByTech: (a.notes || '').includes('[CANCELLED_BY_TECH]'),
+              laborHours: 0,
+              technicianNotes: cleanNotes || 'Service appointment registered'
+            };
+          });
 
         setRecords([...customerRecords, ...unrecordedAppts]);
       } else {
@@ -98,6 +122,7 @@ export const ServiceHistory = () => {
   );
 
   const waitingAppts = appointments.filter((a) => isWaitingStatus(a.status) || (a.notes && a.notes.includes('[WAITING:')));
+  const cancelledAppts = appointments.filter((a) => a.status === 'CANCELLED');
 
   const successfulRecords = records.filter(
     (r) => r.status === 'CONFIRMED' || r.status === 'COMPLETED' || r.status === 'PAID'
@@ -119,6 +144,53 @@ export const ServiceHistory = () => {
   return (
     <div>
       <Header title="Vehicle Service & Repair History" />
+
+      {/* Polite Cancellation Notices from Technician */}
+      {user?.role === 'CUSTOMER' && cancelledAppts.length > 0 && (
+        <div style={{ marginBottom: '1.5rem' }}>
+          {cancelledAppts.map((ca) => {
+            const isTechCancel = (ca.notes || '').includes('[CANCELLED_BY_TECH]');
+            const cleanReason = (ca.notes || '')
+              .replace('[CANCELLED_BY_TECH] ', '')
+              .replace('[CANCELLED_BY_CUSTOMER] ', '');
+            return (
+              <div
+                key={`cancel-${ca.id}`}
+                style={{
+                  background: '#fef2f2',
+                  border: '1px solid #fecaca',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1.15rem 1.25rem',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  boxShadow: 'var(--shadow-sm)',
+                  marginBottom: '0.75rem'
+                }}
+              >
+                <div style={{ background: '#fee2e2', color: '#dc2626', padding: '0.55rem', borderRadius: '50%', flexShrink: 0 }}>
+                  <XCircle size={20} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.25rem' }}>
+                    <strong style={{ color: '#991b1b', fontSize: '0.98rem' }}>
+                      {isTechCancel
+                        ? `Appointment Cancelled by Technician (Booking #${ca.id} — ${ca.serviceType})`
+                        : `Cancelled Appointment (Booking #${ca.id} — ${ca.serviceType})`}
+                    </strong>
+                    <span style={{ fontSize: '0.75rem', fontWeight: 700, color: '#b91c1c', background: '#fee2e2', padding: '0.2rem 0.6rem', borderRadius: '999px' }}>
+                      {ca.serviceDate}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, color: '#7f1d1d', fontSize: '0.88rem', lineHeight: 1.5 }}>
+                    {cleanReason || 'We sincerely apologize for the inconvenience. This appointment was cancelled. Please feel free to reschedule at your earliest convenience.'}
+                  </p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
 
       {/* Live Garage Notifications (Waiting / Delays / Progress) */}
       {waitingAppts.length > 0 && (
