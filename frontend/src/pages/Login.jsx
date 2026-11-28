@@ -54,9 +54,10 @@ export const Login = () => {
     } catch (err) {
       const errorMsg =
         err.response?.data?.message ||
-        (err.code === 'ERR_NETWORK' || !err.response
-          ? 'Network Error: Cannot connect to API Gateway (port 8080). Please ensure backend services are running.'
-          : 'Invalid credentials or login failed.');
+        err.response?.data?.error ||
+        (err.code === 'ERR_NETWORK'
+          ? 'Network Error: Cannot connect to API Gateway. Please check connection.'
+          : (err.response?.status === 401 ? 'Invalid email or password.' : (err.message || 'Invalid credentials or login failed.')));
       setError(errorMsg);
     } finally {
       setSubmitting(false);

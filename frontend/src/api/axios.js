@@ -28,6 +28,7 @@ const API = axios.create({
   baseURL: resolveBaseURL(),
   headers: {
     'Content-Type': 'application/json',
+    'Bypass-Tunnel-Reminder': 'true',
   },
 });
 
