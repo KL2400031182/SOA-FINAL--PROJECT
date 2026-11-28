@@ -17,7 +17,7 @@ import {
   Ticket
 } from 'lucide-react';
 import { CustomerCareModal } from '../components/CustomerCareModal';
-import { findResolution, getCareResolutions } from '../utils/customerCareStore';
+import { findResolution, getCareResolutions, findValidCoupon } from '../utils/customerCareStore';
 
 export const InvoiceList = () => {
   const { user } = useContext(AuthContext);
@@ -395,6 +395,8 @@ export const InvoiceList = () => {
                                 <div style={{ fontSize: '0.72rem', marginTop: '0.25rem', color: res.type === 'REFUND' ? '#1d4ed8' : '#047857', fontWeight: 600 }}>
                                   {res.type === 'REFUND'
                                     ? `Refund: ${res.refundRef}`
+                                    : (res.couponUsed || !findValidCoupon(res.couponCode))
+                                    ? `✓ Coupon Completed (${res.couponCode})`
                                     : `Coupon: ${res.couponCode} (Exp ${res.expiresAt})`}
                                 </div>
                               )}

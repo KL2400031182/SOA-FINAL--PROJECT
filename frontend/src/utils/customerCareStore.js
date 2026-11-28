@@ -154,8 +154,17 @@ export const findValidCoupon = (code) => {
 
 export const markCouponUsed = (code) => {
   if (!code) return;
-  const updated = getCoupons().map((c) =>
-    c.code.toUpperCase() === code.trim().toUpperCase() ? { ...c, used: true, usedAt: new Date().toISOString() } : c
+  const upper = code.trim().toUpperCase();
+  const now = new Date().toISOString();
+  const updatedCoupons = getCoupons().map((c) =>
+    c.code.toUpperCase() === upper ? { ...c, used: true, usedAt: now } : c
   );
-  writeJson(COUPONS_KEY, updated);
+  writeJson(COUPONS_KEY, updatedCoupons);
+
+  const updatedResolutions = getCareResolutions().map((r) =>
+    r.couponCode && r.couponCode.toUpperCase() === upper
+      ? { ...r, couponUsed: true, status: 'COUPON_COMPLETED', usedAt: now }
+      : r
+  );
+  writeJson(RESOLUTIONS_KEY, updatedResolutions);
 };

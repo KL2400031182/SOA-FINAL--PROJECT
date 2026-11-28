@@ -417,6 +417,10 @@ export const BookService = () => {
         timeSlot: `${scheduleData.startTime} - ${scheduleData.endTime}`,
         vehicle: `${selectedVehicle.make} ${selectedVehicle.model} (${selectedVehicle.registrationNumber})`,
         serviceName: activeServiceName,
+        rawTotal,
+        gstAmount: Math.round(taxAmount),
+        couponCode: appliedCoupon ? appliedCoupon.code : null,
+        couponDiscount,
         totalPaid: grandTotal,
         paymentMethod: paymentOption.toUpperCase()
       });
@@ -847,10 +851,24 @@ export const BookService = () => {
                     <span>GST (18%):</span>
                     <span>₹{Math.round(taxAmount).toLocaleString('en-IN')}</span>
                   </div>
+                  {appliedCoupon && (
+                    <>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.45rem', paddingTop: '0.45rem', borderTop: '1px dashed var(--border-color)', fontWeight: 600, color: 'var(--text-primary)' }}>
+                        <span>Selected Total Cost (incl. GST):</span>
+                        <span>₹{rawTotal.toLocaleString('en-IN')}</span>
+                      </div>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.3rem', color: '#047857', fontWeight: 700 }}>
+                        <span>🎟️ Coupon ({appliedCoupon.code}):</span>
+                        <span>- ₹{couponDiscount.toLocaleString('en-IN')}</span>
+                      </div>
+                    </>
+                  )}
                 </div>
 
                 <div style={{ borderTop: '2px solid var(--accent-primary)', paddingTop: '0.75rem', marginTop: '0.75rem', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                  <span style={{ fontWeight: 800, fontSize: '1rem' }}>Total Payable:</span>
+                  <span style={{ fontWeight: 800, fontSize: '1rem' }}>
+                    {appliedCoupon ? 'Difference Payable:' : 'Total Payable:'}
+                  </span>
                   <span style={{ fontSize: '1.6rem', fontWeight: 800, color: 'var(--accent-primary)' }}>
                     ₹{grandTotal.toLocaleString('en-IN')}
                   </span>
@@ -859,7 +877,7 @@ export const BookService = () => {
 
               <button
                 onClick={handleProceedToPayment}
-                disabled={grandTotal <= 0}
+                disabled={rawTotal <= 0}
                 className="btn btn-primary"
                 style={{ width: '100%', justifyContent: 'center', padding: '0.85rem', fontSize: '0.95rem' }}
               >
@@ -919,7 +937,20 @@ export const BookService = () => {
               <div>
                 <h3 style={{ margin: 0, fontSize: '1.25rem' }}>Select Payment Option</h3>
                 <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-                  Total to Pay: <strong style={{ color: 'var(--accent-primary)', fontSize: '1.15rem' }}>₹{grandTotal.toLocaleString('en-IN')}</strong> for {selectedVehicle?.make} {selectedVehicle?.model}
+                  {appliedCoupon ? (
+                    <>
+                      Total Cost: <strong>₹{rawTotal.toLocaleString('en-IN')}</strong> (incl. ₹{Math.round(taxAmount).toLocaleString('en-IN')} GST) •{' '}
+                      <span style={{ color: '#047857', fontWeight: 700 }}>
+                        Coupon ({appliedCoupon.code}): -₹{couponDiscount.toLocaleString('en-IN')}
+                      </span>{' '}
+                      • Difference to Pay:{' '}
+                      <strong style={{ color: 'var(--accent-primary)', fontSize: '1.15rem' }}>₹{grandTotal.toLocaleString('en-IN')}</strong>
+                    </>
+                  ) : (
+                    <>
+                      Total to Pay: <strong style={{ color: 'var(--accent-primary)', fontSize: '1.15rem' }}>₹{grandTotal.toLocaleString('en-IN')}</strong> for {selectedVehicle?.make} {selectedVehicle?.model}
+                    </>
+                  )}
                 </p>
               </div>
 
@@ -1296,8 +1327,22 @@ export const BookService = () => {
                 <span style={{ color: 'var(--text-secondary)' }}>Date & Slot:</span>
                 <span>{successBookingData.serviceDate} ({successBookingData.timeSlot})</span>
               </div>
-              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.45rem' }}>
-                <span style={{ color: 'var(--text-secondary)' }}>Amount Paid:</span>
+              {successBookingData.couponCode && (
+                <>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.35rem', paddingTop: '0.45rem', borderTop: '1px dashed var(--border-color)' }}>
+                    <span style={{ color: 'var(--text-secondary)' }}>Selected Total Cost (incl. ₹{successBookingData.gstAmount?.toLocaleString('en-IN')} GST):</span>
+                    <strong>₹{successBookingData.rawTotal?.toLocaleString('en-IN')}</strong>
+                  </div>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.45rem', color: '#047857', fontWeight: 700 }}>
+                    <span>🎟️ Coupon Applied ({successBookingData.couponCode}):</span>
+                    <span>- ₹{successBookingData.couponDiscount?.toLocaleString('en-IN')}</span>
+                  </div>
+                </>
+              )}
+              <div style={{ display: 'flex', justifyContent: 'space-between', marginBottom: '0.45rem', paddingTop: '0.45rem', borderTop: '1px solid var(--border-color)' }}>
+                <span style={{ color: 'var(--text-secondary)', fontWeight: 700 }}>
+                  {successBookingData.couponCode ? 'Difference / Amount Paid:' : 'Amount Paid:'}
+                </span>
                 <strong style={{ color: 'var(--accent-success)', fontSize: '1.1rem' }}>₹{successBookingData.totalPaid?.toLocaleString('en-IN')}</strong>
               </div>
               <div style={{ display: 'flex', justifyContent: 'space-between' }}>

@@ -25,7 +25,7 @@ import {
   Ticket
 } from 'lucide-react';
 import { CustomerCareModal } from '../components/CustomerCareModal';
-import { findResolution, getCareResolutions, getCoupons } from '../utils/customerCareStore';
+import { findResolution, getCareResolutions, getCoupons, findValidCoupon } from '../utils/customerCareStore';
 
 export const CustomerPayment = () => {
   const { user } = useContext(AuthContext);
@@ -483,6 +483,8 @@ export const CustomerPayment = () => {
                           <div style={{ fontSize: '0.75rem', marginTop: '0.3rem', color: res.type === 'REFUND' ? '#1d4ed8' : '#047857', fontWeight: 600 }}>
                             {res.type === 'REFUND'
                               ? `✓ Refund to same account (${res.refundRef})`
+                              : (res.couponUsed || !findValidCoupon(res.couponCode))
+                              ? `✓ Coupon Completed (${res.couponCode})`
                               : `🎟️ Coupon ${res.couponCode} (Exp: ${res.expiresAt})`}
                           </div>
                         )}
@@ -567,9 +569,28 @@ export const CustomerPayment = () => {
                     </div>
                   </div>
                   {upd.type === 'COUPON' && (
-                    <Link to={`/book-service?coupon=${upd.couponCode}`} className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}>
-                      Use Coupon Now
-                    </Link>
+                    upd.couponUsed || !findValidCoupon(upd.couponCode) ? (
+                      <button
+                        type="button"
+                        disabled
+                        className="btn btn-secondary"
+                        style={{
+                          padding: '0.35rem 0.75rem',
+                          fontSize: '0.78rem',
+                          background: '#ecfdf5',
+                          color: '#047857',
+                          border: '1px solid #a7f3d0',
+                          cursor: 'not-allowed',
+                          opacity: 0.9
+                        }}
+                      >
+                        ✓ Coupon Completed
+                      </button>
+                    ) : (
+                      <Link to={`/book-service?coupon=${upd.couponCode}`} className="btn btn-primary" style={{ padding: '0.35rem 0.75rem', fontSize: '0.78rem' }}>
+                        Use Coupon Now
+                      </Link>
+                    )
                   )}
                 </div>
               ))}
