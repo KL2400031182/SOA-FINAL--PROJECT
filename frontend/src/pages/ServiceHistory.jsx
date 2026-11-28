@@ -554,13 +554,23 @@ export const ServiceHistory = () => {
                             >
                               <Headphones size={13} /> Customer Care
                             </button>
-                            <Link
-                              to="/book-service"
-                              className="btn btn-secondary"
-                              style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
-                            >
-                              <RotateCcw size={13} /> Retry
-                            </Link>
+                            {user?.role === 'CUSTOMER' ? (
+                              <Link
+                                to="/book-service"
+                                className="btn btn-secondary"
+                                style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                              >
+                                <RotateCcw size={13} /> Retry
+                              </Link>
+                            ) : (
+                              <Link
+                                to={r.vehicleId ? `/vehicles/${r.vehicleId}` : '/appointments'}
+                                className="btn btn-secondary"
+                                style={{ padding: '0.35rem 0.65rem', fontSize: '0.78rem' }}
+                              >
+                                View Details
+                              </Link>
+                            )}
                           </div>
                         ) : (
                           <Link
