@@ -21,7 +21,7 @@ const resolveBaseURL = () => {
   }
 
   // Production cloud tunnel endpoint fallback
-  return 'https://communications-sheer-earning-forward.trycloudflare.com';
+  return 'https://supporters-qld-stocks-contrary.trycloudflare.com';
 };
 
 const API = axios.create({
