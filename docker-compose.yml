@@ -105,3 +105,28 @@ services:
         condition: service_healthy
       eureka-server:
         condition: service_started
+
+  payment-service:
+    build: ./backend/payment-service
+    container_name: payment-service
+    ports:
+      - "8085:8085"
+    environment:
+      - EUREKA_CLIENT_SERVICEURL_DEFAULTZONE=http://eureka-server:8761/eureka/
+      - DB_URL=jdbc:mysql://mysql:3306/precision_auto_db?createDatabaseIfNotExist=true
+      - DB_USERNAME=root
+      - DB_PASSWORD=rootpassword
+      - DB_DRIVER=com.mysql.cj.jdbc.Driver
+    depends_on:
+      mysql:
+        condition: service_healthy
+      eureka-server:
+        condition: service_started
+
+  frontend:
+    build: ./frontend
+    container_name: precision-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - api-gateway

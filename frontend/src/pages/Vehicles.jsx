@@ -182,15 +182,17 @@ export const Vehicles = () => {
             </p>
           </div>
 
-          <div style={{ display: 'flex', gap: '0.75rem' }}>
-            <Link to="/book-service" className="btn btn-secondary">
-              <Wrench size={16} /> Book Service
-            </Link>
-            <button onClick={() => setShowModal(true)} className="btn btn-primary">
-              <Plus size={18} />
-              <span>Add Vehicle</span>
-            </button>
-          </div>
+          {user?.role === 'CUSTOMER' && (
+            <div style={{ display: 'flex', gap: '0.75rem' }}>
+              <Link to="/book-service" className="btn btn-secondary">
+                <Wrench size={16} /> Book Service
+              </Link>
+              <button onClick={() => setShowModal(true)} className="btn btn-primary">
+                <Plus size={18} />
+                <span>Add Vehicle</span>
+              </button>
+            </div>
+          )}
         </div>
 
         {loading ? (
@@ -218,9 +220,11 @@ export const Vehicles = () => {
             <p style={{ color: 'var(--text-secondary)', maxWidth: '420px', margin: '0 auto 1.5rem', fontSize: '0.9rem' }}>
               Add your vehicle with its fuel type (Petrol, Diesel, or Electric) to see custom service prices in Rupees (₹) and book instant appointments.
             </p>
-            <button onClick={() => setShowModal(true)} className="btn btn-primary" style={{ margin: '0 auto' }}>
-              <Plus size={18} /> Add Your Vehicle
-            </button>
+            {user?.role === 'CUSTOMER' ? (
+              <button onClick={() => setShowModal(true)} className="btn btn-primary" style={{ margin: '0 auto' }}>
+                <Plus size={18} /> Add Your Vehicle
+              </button>
+            ) : null}
           </div>
         ) : (
           <div
@@ -321,14 +325,16 @@ export const Vehicles = () => {
 
                   {/* Card Actions */}
                   <div style={{ display: 'flex', gap: '0.6rem', alignItems: 'center', borderTop: '1px solid var(--border-color)', paddingTop: '1rem' }}>
-                    <Link
-                      to="/book-service"
-                      className="btn btn-primary"
-                      style={{ flex: 2, justifyContent: 'center', padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}
-                    >
-                      <Wrench size={14} />
-                      <span>Book Service</span>
-                    </Link>
+                    {user?.role === 'CUSTOMER' && (
+                      <Link
+                        to="/book-service"
+                        className="btn btn-primary"
+                        style={{ flex: 2, justifyContent: 'center', padding: '0.5rem 0.85rem', fontSize: '0.85rem' }}
+                      >
+                        <Wrench size={14} />
+                        <span>Book Service</span>
+                      </Link>
+                    )}
 
                     <Link
                       to={`/vehicles/${v.id}`}
@@ -340,14 +346,16 @@ export const Vehicles = () => {
                       <span>Details</span>
                     </Link>
 
-                    <button
-                      onClick={() => handleDelete(v.id, v.registrationNumber)}
-                      className="btn btn-secondary"
-                      style={{ padding: '0.5rem 0.65rem', color: '#ef4444', borderColor: '#fecaca' }}
-                      title="Delete Vehicle"
-                    >
-                      <Trash2 size={15} />
-                    </button>
+                    {user?.role === 'CUSTOMER' && (
+                      <button
+                        onClick={() => handleDelete(v.id, v.registrationNumber)}
+                        className="btn btn-secondary"
+                        style={{ padding: '0.5rem 0.65rem', color: '#ef4444', borderColor: '#fecaca' }}
+                        title="Delete Vehicle"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
                   </div>
                 </div>
               );

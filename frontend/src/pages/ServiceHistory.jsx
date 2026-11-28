@@ -20,6 +20,8 @@ import {
 export const ServiceHistory = () => {
   const { user } = useContext(AuthContext);
   const [records, setRecords] = useState([]);
+  const [appointments, setAppointments] = useState([]);
+  const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'SUCCESS' | 'FAILED'
 
@@ -30,14 +32,72 @@ export const ServiceHistory = () => {
   const fetchRecords = async () => {
     try {
       setLoading(true);
-      const res = await API.get('/records');
-      setRecords(res.data || []);
+      const isCustomer = user?.role === 'CUSTOMER';
+      const [recordsRes, apptsRes, vehsRes] = await Promise.all([
+        API.get('/records').catch(() => ({ data: [] })),
+        API.get(isCustomer ? `/bookings/appointments/customer/${user.id}` : '/bookings/appointments').catch(() => ({ data: [] })),
+        API.get(isCustomer ? `/vehicles/customer/${user.id}` : '/vehicles').catch(() => ({ data: [] }))
+      ]);
+
+      const allRecords = recordsRes.data || [];
+      const appts = apptsRes.data || [];
+      const vehs = vehsRes.data || [];
+
+      setAppointments(appts);
+      setVehicles(vehs);
+
+      if (isCustomer) {
+        const myApptIds = new Set(appts.map((a) => a.id));
+        const myVehicleIds = new Set(vehs.map((v) => v.id));
+
+        // Strictly keep records that belong to this customer's appointments or registered vehicles
+        const customerRecords = allRecords.filter(
+          (r) =>
+            (r.appointmentId && myApptIds.has(r.appointmentId)) ||
+            (r.vehicleId && myVehicleIds.has(r.vehicleId))
+        );
+
+        // Include any appointments for this customer not yet in service_records table
+        const coveredApptIds = new Set(customerRecords.map((r) => r.appointmentId).filter(Boolean));
+        const unrecordedAppts = appts
+          .filter((a) => !coveredApptIds.has(a.id))
+          .map((a) => ({
+            id: `APPT-${a.id}`,
+            appointmentId: a.id,
+            vehicleId: a.vehicleId,
+            serviceType: a.serviceType,
+            serviceDate: a.serviceDate,
+            description: a.notes || `Scheduled appointment #${a.id} in ${a.serviceBay || 'Bay'} (${a.startTime || ''})`,
+            status: a.status === 'COMPLETED' ? 'COMPLETED' : (a.status === 'CANCELLED' ? 'CANCELLED' : 'CONFIRMED'),
+            laborHours: 0,
+            technicianNotes: a.notes || 'Service appointment registered'
+          }));
+
+        setRecords([...customerRecords, ...unrecordedAppts]);
+      } else {
+        setRecords(allRecords);
+      }
     } catch (err) {
       console.error('Failed to fetch service history records:', err);
     } finally {
       setLoading(false);
     }
   };
+
+  const isWaitingStatus = (status) =>
+    status === 'WAITING_PARTS' || status === 'WAITING_APPROVAL' || status === 'ON_HOLD';
+
+  const extractWaitingReason = (notes) => {
+    if (!notes) return null;
+    const match = notes.match(/\[WAITING:\s*(.*?)\]/);
+    return match ? match[1] : null;
+  };
+
+  const activeAppts = appointments.filter(
+    (a) => a.status === 'IN_PROGRESS' || isWaitingStatus(a.status) || a.status === 'CONFIRMED' || a.status === 'PENDING'
+  );
+
+  const waitingAppts = appointments.filter((a) => isWaitingStatus(a.status) || (a.notes && a.notes.includes('[WAITING:')));
 
   const successfulRecords = records.filter(
     (r) => r.status === 'CONFIRMED' || r.status === 'COMPLETED' || r.status === 'PAID'
@@ -60,6 +120,64 @@ export const ServiceHistory = () => {
     <div>
       <Header title="Vehicle Service & Repair History" />
 
+      {/* Live Garage Notifications (Waiting / Delays / Progress) */}
+      {waitingAppts.length > 0 && (
+        <div style={{ marginBottom: '1.75rem' }}>
+          {waitingAppts.map((wa) => {
+            const reason = extractWaitingReason(wa.notes) || wa.notes;
+            return (
+              <div
+                key={wa.id}
+                style={{
+                  background: '#fff7ed',
+                  border: '1px solid #fed7aa',
+                  borderRadius: 'var(--radius-md)',
+                  padding: '1.25rem',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '1rem',
+                  boxShadow: 'var(--shadow-sm)',
+                  marginBottom: '0.75rem'
+                }}
+              >
+                <div
+                  style={{
+                    background: '#ffedd5',
+                    color: '#ea580c',
+                    padding: '0.6rem',
+                    borderRadius: '50%',
+                    flexShrink: 0
+                  }}
+                >
+                  <Clock size={22} />
+                </div>
+                <div style={{ flex: 1 }}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.5rem', marginBottom: '0.35rem' }}>
+                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem' }}>
+                      <strong style={{ color: '#9a3412', fontSize: '1rem' }}>
+                        Service Notice from Technician (Job #{wa.id})
+                      </strong>
+                      <span className="status-badge status-WAITING" style={{ padding: '0.2rem 0.6rem', fontSize: '0.72rem' }}>
+                        {wa.status}
+                      </span>
+                    </div>
+                    <span style={{ fontSize: '0.8rem', color: '#9a3412', fontWeight: 600 }}>
+                      Bay: {wa.serviceBay}
+                    </span>
+                  </div>
+                  <p style={{ margin: 0, color: '#7c2d12', fontSize: '0.92rem', fontWeight: 500 }}>
+                    {reason}
+                  </p>
+                  <div style={{ marginTop: '0.5rem', fontSize: '0.78rem', color: '#c2410c' }}>
+                    Service: <strong>{wa.serviceType}</strong> • Scheduled: <strong>{wa.serviceDate} ({wa.startTime})</strong>
+                  </div>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
       {/* Overview Metric Cards */}
       <div className="grid-metrics" style={{ marginBottom: '2rem' }}>
         <div className="metric-card">
@@ -71,7 +189,7 @@ export const ServiceHistory = () => {
           </div>
           <div className="metric-value">{records.length}</div>
           <div className="metric-footer" style={{ color: 'var(--text-secondary)' }}>
-            All garage bookings and payment attempts
+            {user?.role === 'CUSTOMER' ? 'Your personal vehicle service logs' : 'All garage bookings and payment attempts'}
           </div>
         </div>
 
@@ -110,9 +228,11 @@ export const ServiceHistory = () => {
       <div className="glass-panel">
         <div className="panel-header" style={{ flexWrap: 'wrap', gap: '1rem' }}>
           <div>
-            <h3 style={{ margin: 0, fontSize: '1.15rem' }}>Service Logs & Payment Attempts ({filteredRecords.length})</h3>
+            <h3 style={{ margin: 0, fontSize: '1.15rem' }}>
+              {user?.role === 'CUSTOMER' ? `My Service & Repair Logs (${filteredRecords.length})` : `Service Logs & Payment Attempts (${filteredRecords.length})`}
+            </h3>
             <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
-              Tracking successful bookings as well as timed-out and failed payment attempts
+              {user?.role === 'CUSTOMER' ? 'Your personal vehicle bookings, active repairs, and service histories' : 'Tracking successful bookings as well as timed-out and failed payment attempts'}
             </p>
           </div>
 
@@ -174,9 +294,11 @@ export const ServiceHistory = () => {
               </button>
             </div>
 
-            <Link to="/book-service" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
-              <PlusCircle size={16} /> Book New Service
-            </Link>
+            {user?.role === 'CUSTOMER' && (
+              <Link to="/book-service" className="btn btn-primary" style={{ padding: '0.5rem 1rem', fontSize: '0.85rem' }}>
+                <PlusCircle size={16} /> Book New Service
+              </Link>
+            )}
           </div>
         </div>
 
@@ -215,7 +337,24 @@ export const ServiceHistory = () => {
                   return (
                     <tr key={r.id} style={{ background: isFailed ? '#fff5f5' : 'transparent' }}>
                       <td style={{ fontWeight: 700 }}>#{r.id}</td>
-                      <td>Vehicle #{r.vehicleId}</td>
+                      <td>
+                        {(() => {
+                          const v = vehicles.find((item) => String(item.id) === String(r.vehicleId));
+                          if (v) {
+                            return (
+                              <div>
+                                <strong style={{ color: 'var(--text-primary)', display: 'block' }}>
+                                  {v.make} {v.model}
+                                </strong>
+                                <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', fontFamily: 'monospace' }}>
+                                  {v.registrationNumber}
+                                </span>
+                              </div>
+                            );
+                          }
+                          return <span>Vehicle #{r.vehicleId}</span>;
+                        })()}
+                      </td>
                       <td style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                         {r.serviceType}
                       </td>
@@ -247,11 +386,11 @@ export const ServiceHistory = () => {
                           </Link>
                         ) : (
                           <Link
-                            to="/appointments"
+                            to={r.vehicleId ? `/vehicles/${r.vehicleId}` : (user?.role === 'CUSTOMER' ? '/vehicles' : '/appointments')}
                             className="btn btn-secondary"
                             style={{ padding: '0.35rem 0.75rem', fontSize: '0.8rem' }}
                           >
-                            View Appt
+                            View Details
                           </Link>
                         )}
                       </td>

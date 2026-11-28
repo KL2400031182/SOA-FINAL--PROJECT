@@ -18,12 +18,16 @@ export const Appointments = () => {
   const fetchAppointments = async () => {
     try {
       setLoading(true);
-      let url = user?.role === 'CUSTOMER' ? `/bookings/appointments/customer/${user.id}` : '/bookings/appointments';
-      if (filterDate) {
-        url = `/bookings/appointments?date=${filterDate}`;
-      }
+      const isCustomer = user?.role === 'CUSTOMER';
+      const url = isCustomer 
+        ? `/bookings/appointments/customer/${user.id}` 
+        : (filterDate ? `/bookings/appointments?date=${filterDate}` : '/bookings/appointments');
       const res = await API.get(url);
-      setAppointments(res.data || []);
+      let data = res.data || [];
+      if (isCustomer && filterDate) {
+        data = data.filter((a) => a.serviceDate === filterDate);
+      }
+      setAppointments(data);
     } catch (err) {
       console.error('Failed to fetch appointments:', err);
     } finally {
@@ -66,9 +70,11 @@ export const Appointments = () => {
               )}
             </div>
 
-            <Link to="/book-service" className="btn btn-primary">
-              <Calendar size={18} /> Book Appointment
-            </Link>
+            {user?.role === 'CUSTOMER' && (
+              <Link to="/book-service" className="btn btn-primary">
+                <Calendar size={18} /> Book Appointment
+              </Link>
+            )}
           </div>
         </div>
 
@@ -102,6 +108,11 @@ export const Appointments = () => {
                     <td>{a.technicianId ? `Tech #${a.technicianId}` : 'Unassigned'}</td>
                     <td>
                       <span className={`status-badge status-${a.status}`}>{a.status}</span>
+                      {a.notes && a.notes.includes('[WAITING:') && (
+                        <div style={{ marginTop: '0.35rem', fontSize: '0.75rem', color: '#c2410c', background: '#fff7ed', padding: '0.25rem 0.5rem', borderRadius: '4px', border: '1px solid #fed7aa' }}>
+                          ⏳ {a.notes.replace(/\[WAITING:\s*(.*?)\]/, '$1')}
+                        </div>
+                      )}
                     </td>
                     <td>
                       {a.status !== 'CANCELLED' && a.status !== 'COMPLETED' && (

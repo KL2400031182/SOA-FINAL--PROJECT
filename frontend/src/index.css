@@ -371,6 +371,12 @@ body {
   border: 1px solid #ddd6fe; 
 }
 
+.status-WAITING, .status-WAITING_PARTS, .status-WAITING_APPROVAL, .status-ON_HOLD { 
+  background: #fff7ed; 
+  color: #c2410c; 
+  border: 1px solid #fed7aa; 
+}
+
 .status-COMPLETED, .status-PAID { 
   background: #ecfdf5; 
   color: #047857; 

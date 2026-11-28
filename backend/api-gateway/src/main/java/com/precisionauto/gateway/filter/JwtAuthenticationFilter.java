@@ -33,13 +33,18 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private static final List<String> EXCLUDED_PATHS = List.of(
             "/auth/login",
             "/auth/register",
-            "/eureka"
+            "/eureka",
+            "/actuator"
     );
 
     @Override
     public Mono<Void> filter(ServerWebExchange exchange, GatewayFilterChain chain) {
         ServerHttpRequest request = exchange.getRequest();
         String path = request.getURI().getPath();
+        String normalizedPath = path.startsWith("/api") ? path.substring(4) : path;
+        if (normalizedPath.isEmpty()) {
+            normalizedPath = "/";
+        }
 
         // 1. Allow CORS pre-flight OPTIONS requests without auth token
         if (request.getMethod() == HttpMethod.OPTIONS) {
@@ -47,18 +52,18 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
         }
 
         // 2. Allow root status endpoint
-        if (path.equals("/") || path.isEmpty()) {
+        if (normalizedPath.equals("/") || normalizedPath.isEmpty()) {
             return chain.filter(exchange);
         }
 
         // 3. Allow public/unauthenticated endpoints
         for (String excluded : EXCLUDED_PATHS) {
-            if (path.startsWith(excluded)) {
+            if (normalizedPath.startsWith(excluded)) {
                 return chain.filter(exchange);
             }
         }
 
-        // 3. Check for Authorization header
+        // 4. Check for Authorization header
         if (!request.getHeaders().containsKey(HttpHeaders.AUTHORIZATION)) {
             return onError(exchange, "Authorization header is missing", HttpStatus.UNAUTHORIZED);
         }
@@ -85,8 +90,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
             String userId = String.valueOf(claims.get("userId"));
             String email = claims.getSubject();
 
-            // 4. Role-Based Access Control (RBAC) at the Gateway perimeter
-            if (path.startsWith("/admin") && !"ADMIN".equalsIgnoreCase(role)) {
+            // 5. Role-Based Access Control (RBAC) at the Gateway perimeter
+            if (normalizedPath.startsWith("/admin") && !"ADMIN".equalsIgnoreCase(role)) {
                 return onError(exchange, "Forbidden: Administrative access requires ADMIN role", HttpStatus.FORBIDDEN);
             }
 

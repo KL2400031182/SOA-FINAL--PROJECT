@@ -44,7 +44,12 @@ export const Register = () => {
         navigate('/book-service');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Registration failed. User may already exist.');
+      const errorMsg =
+        err.response?.data?.message ||
+        (err.code === 'ERR_NETWORK' || !err.response
+          ? 'Network Error: Cannot connect to API Gateway (port 8080). Please ensure backend services are running.'
+          : 'Registration failed. User may already exist.');
+      setError(errorMsg);
     } finally {
       setSubmitting(false);
     }

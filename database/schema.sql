@@ -137,10 +137,10 @@ CREATE TABLE IF NOT EXISTS payment_receipts (
 -- ------------------------------------------------------------
 INSERT INTO users (name, email, password, phone, role)
 VALUES 
-('System Administrator', 'admin@precisionauto.com', '$2a$10$eD8X8c/mG4W3J6596F.nheX5rE75Y7jA3Y9A7hJ9/n0gD.X/HhKj6', '9998887770', 'ADMIN'),
-('Alex Senior Tech', 'tech@precisionauto.com', '$2a$10$eD8X8c/mG4W3J6596F.nheX5rE75Y7jA3Y9A7hJ9/n0gD.X/HhKj6', '9998887771', 'TECHNICIAN'),
-('John Customer', 'customer@precisionauto.com', '$2a$10$eD8X8c/mG4W3J6596F.nheX5rE75Y7jA3Y9A7hJ9/n0gD.X/HhKj6', '9998887772', 'CUSTOMER')
-ON DUPLICATE KEY UPDATE email=email;
+('System Administrator', 'admin@precisionauto.com', '$2a$10$iZ1A.ggae15UeSK0CqbGlOZxDMqB3olkVudvSQmC1K3AVyzQTlQ9i', '9998887770', 'ADMIN'),
+('Alex Senior Tech', 'tech@precisionauto.com', '$2a$10$iZ1A.ggae15UeSK0CqbGlOZxDMqB3olkVudvSQmC1K3AVyzQTlQ9i', '9998887771', 'TECHNICIAN'),
+('John Customer', 'customer@precisionauto.com', '$2a$10$iZ1A.ggae15UeSK0CqbGlOZxDMqB3olkVudvSQmC1K3AVyzQTlQ9i', '9998887772', 'CUSTOMER')
+ON DUPLICATE KEY UPDATE password=VALUES(password), role=VALUES(role), name=VALUES(name);
 
 INSERT INTO vehicles (customer_id, registration_number, make, model, year, fuel_type, mileage, vin)
 VALUES 

@@ -3,12 +3,25 @@ import { AuthContext } from '../context/AuthContext';
 import { Header } from '../components/Header';
 import { Link } from 'react-router-dom';
 import API from '../api/axios';
-import { FileText, Eye, DollarSign, CreditCard } from 'lucide-react';
+import { 
+  FileText, 
+  Eye, 
+  CreditCard, 
+  Phone, 
+  User, 
+  AlertTriangle, 
+  CheckCircle, 
+  Search,
+  Filter
+} from 'lucide-react';
 
 export const InvoiceList = () => {
   const { user } = useContext(AuthContext);
   const [invoices, setInvoices] = useState([]);
+  const [users, setUsers] = useState({});
   const [loading, setLoading] = useState(true);
+  const [activeFilter, setActiveFilter] = useState('ALL'); // 'ALL' | 'PENDING' | 'PAID'
+  const [searchTerm, setSearchTerm] = useState('');
 
   useEffect(() => {
     fetchInvoices();
@@ -17,9 +30,28 @@ export const InvoiceList = () => {
   const fetchInvoices = async () => {
     try {
       setLoading(true);
-      const url = user?.role === 'CUSTOMER' ? `/billing/invoices/customer/${user.id}` : '/billing/invoices';
-      const res = await API.get(url);
-      setInvoices(res.data || []);
+      const isCustomer = user?.role === 'CUSTOMER';
+      const url = isCustomer ? `/billing/invoices/customer/${user.id}` : '/billing/invoices';
+
+      const promises = [API.get(url).catch(() => ({ data: [] }))];
+      if (!isCustomer) {
+        promises.push(
+          API.get('/auth/users')
+            .catch(() => API.get('http://localhost:8081/auth/users'))
+            .catch(() => ({ data: [] }))
+        );
+      }
+
+      const [invRes, usersRes] = await Promise.all(promises);
+      setInvoices(invRes.data || []);
+
+      if (usersRes?.data && Array.isArray(usersRes.data)) {
+        const uMap = {};
+        usersRes.data.forEach((u) => {
+          uMap[u.id] = u;
+        });
+        setUsers(uMap);
+      }
     } catch (err) {
       console.error('Failed to fetch invoices:', err);
     } finally {
@@ -27,19 +59,176 @@ export const InvoiceList = () => {
     }
   };
 
+  const pendingInvoices = invoices.filter((i) => i.paymentStatus === 'PENDING');
+  const paidInvoices = invoices.filter((i) => i.paymentStatus === 'PAID');
+
+  const totalPendingAmount = pendingInvoices.reduce((sum, i) => sum + (Number(i.totalAmount) || 0), 0);
+  const totalPaidAmount = paidInvoices.reduce((sum, i) => sum + (Number(i.totalAmount) || 0), 0);
+
+  const filteredInvoices = invoices.filter((inv) => {
+    // Tab filter
+    if (activeFilter === 'PENDING' && inv.paymentStatus !== 'PENDING') return false;
+    if (activeFilter === 'PAID' && inv.paymentStatus !== 'PAID') return false;
+
+    // Search filter
+    if (searchTerm.trim()) {
+      const term = searchTerm.toLowerCase();
+      const cust = users[inv.customerId];
+      const matchInv = inv.invoiceNumber?.toLowerCase().includes(term);
+      const matchName = cust?.name?.toLowerCase().includes(term);
+      const matchPhone = cust?.phone?.includes(term);
+      const matchCustId = String(inv.customerId).includes(term);
+      return matchInv || matchName || matchPhone || matchCustId;
+    }
+
+    return true;
+  });
+
   return (
     <div>
       <Header title="Billing & Dynamic Invoices" />
 
+      {/* Manager Financial KPI Overview Cards */}
+      {user?.role !== 'CUSTOMER' && (
+        <div 
+          style={{ 
+            display: 'grid', 
+            gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', 
+            gap: '1.25rem', 
+            marginBottom: '1.75rem' 
+          }}
+        >
+          <div className="stat-card" style={{ background: '#ffffff', border: '1px solid var(--border-color)', borderRadius: 'var(--radius-md)', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="stat-title" style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', fontWeight: 600 }}>
+                Total Invoices
+              </span>
+              <FileText color="var(--accent-primary)" size={22} />
+            </div>
+            <div className="stat-value" style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '0.4rem', color: 'var(--text-primary)' }}>
+              {invoices.length}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.35rem' }}>
+              All garage invoices issued
+            </div>
+          </div>
+
+          <div className="stat-card" style={{ background: '#fffbeb', border: '1px solid #fde68a', borderRadius: 'var(--radius-md)', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="stat-title" style={{ fontSize: '0.85rem', color: '#92400e', fontWeight: 700 }}>
+                ⚠️ Unpaid Customer Dues
+              </span>
+              <AlertTriangle color="#d97706" size={22} />
+            </div>
+            <div className="stat-value" style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '0.4rem', color: '#b45309' }}>
+              ₹{totalPendingAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#92400e', marginTop: '0.35rem', fontWeight: 600 }}>
+              {pendingInvoices.length} customers with pending balance to collect
+            </div>
+          </div>
+
+          <div className="stat-card" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0', borderRadius: 'var(--radius-md)', padding: '1.25rem' }}>
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
+              <span className="stat-title" style={{ fontSize: '0.85rem', color: '#166534', fontWeight: 700 }}>
+                ✓ Cleared & Collected
+              </span>
+              <CheckCircle color="#16a34a" size={22} />
+            </div>
+            <div className="stat-value" style={{ fontSize: '1.8rem', fontWeight: 800, marginTop: '0.4rem', color: '#15803d' }}>
+              ₹{totalPaidAmount.toLocaleString('en-IN', { maximumFractionDigits: 2 })}
+            </div>
+            <div style={{ fontSize: '0.8rem', color: '#166534', marginTop: '0.35rem', fontWeight: 600 }}>
+              {paidInvoices.length} settled customer payments
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Main Table Panel */}
       <div className="glass-panel">
-        <div className="panel-header">
-          <h3>Generated Garage Invoices ({invoices.length})</h3>
+        <div className="panel-header" style={{ flexWrap: 'wrap', gap: '1rem', alignItems: 'center', justifyContent: 'space-between' }}>
+          <div>
+            <h3 style={{ margin: 0, fontSize: '1.15rem' }}>
+              {activeFilter === 'PENDING' ? `Customers Who Have Not Paid (${filteredInvoices.length})` : `Generated Garage Invoices (${filteredInvoices.length})`}
+            </h3>
+            <p style={{ margin: '0.2rem 0 0 0', fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+              {user?.role !== 'CUSTOMER' 
+                ? 'Manager ledger: Customer names, direct phone numbers, and outstanding amounts' 
+                : 'Your invoice records and service payment statuses'}
+            </p>
+          </div>
+
+          {/* Quick Search */}
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', minWidth: '260px' }}>
+            <div style={{ position: 'relative', width: '100%' }}>
+              <Search size={16} color="var(--text-secondary)" style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)' }} />
+              <input
+                type="text"
+                placeholder="Search by customer name, phone, invoice..."
+                className="form-input"
+                value={searchTerm}
+                onChange={(e) => setSearchTerm(e.target.value)}
+                style={{ paddingLeft: '2.25rem', paddingRight: '0.75rem', fontSize: '0.85rem', width: '100%' }}
+              />
+            </div>
+          </div>
         </div>
 
+        {/* Manager Filter Tabs */}
+        {user?.role !== 'CUSTOMER' && (
+          <div style={{ display: 'flex', gap: '0.5rem', marginBottom: '1.25rem', marginTop: '0.5rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              onClick={() => setActiveFilter('ALL')}
+              className={`btn ${activeFilter === 'ALL' ? 'btn-primary' : 'btn-secondary'}`}
+              style={{ padding: '0.4rem 0.85rem', fontSize: '0.85rem' }}
+            >
+              All Invoices ({invoices.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveFilter('PENDING')}
+              className="btn"
+              style={{
+                padding: '0.4rem 0.85rem',
+                fontSize: '0.85rem',
+                background: activeFilter === 'PENDING' ? '#b45309' : '#fffbeb',
+                color: activeFilter === 'PENDING' ? '#ffffff' : '#92400e',
+                border: '1px solid #fde68a',
+                fontWeight: 700
+              }}
+            >
+              ⚠️ Who Has Not Paid ({pendingInvoices.length}) • Due: ₹{totalPendingAmount.toLocaleString('en-IN', { maximumFractionDigits: 0 })}
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveFilter('PAID')}
+              className="btn"
+              style={{
+                padding: '0.4rem 0.85rem',
+                fontSize: '0.85rem',
+                background: activeFilter === 'PAID' ? '#15803d' : '#f0fdf4',
+                color: activeFilter === 'PAID' ? '#ffffff' : '#166534',
+                border: '1px solid #bbf7d0',
+                fontWeight: 700
+              }}
+            >
+              ✓ Paid in Full ({paidInvoices.length})
+            </button>
+          </div>
+        )}
+
         {loading ? (
-          <p>Loading invoice records...</p>
-        ) : invoices.length === 0 ? (
-          <p style={{ color: 'var(--text-secondary)' }}>No invoices generated yet.</p>
+          <p style={{ padding: '2rem 0', textAlign: 'center', color: 'var(--text-secondary)' }}>Loading invoice records...</p>
+        ) : filteredInvoices.length === 0 ? (
+          <div style={{ textAlign: 'center', padding: '3rem 1rem' }}>
+            <FileText size={48} color="var(--text-muted)" style={{ margin: '0 auto 1rem' }} />
+            <h4 style={{ color: 'var(--text-primary)', marginBottom: '0.5rem' }}>No Invoices Found</h4>
+            <p style={{ color: 'var(--text-secondary)', fontSize: '0.9rem' }}>
+              {activeFilter === 'PENDING' ? 'Great! All customers have cleared their invoices. No pending dues!' : 'No invoice records matching your filter.'}
+            </p>
+          </div>
         ) : (
           <div className="custom-table-container">
             <table className="custom-table">
@@ -47,40 +236,175 @@ export const InvoiceList = () => {
                 <tr>
                   <th>Invoice No</th>
                   <th>Date</th>
-                  <th>Customer ID</th>
+                  <th>Customer Details</th>
+                  <th>Phone Number</th>
                   <th>Labor Cost</th>
                   <th>Parts Cost</th>
                   <th>Tax (18%)</th>
-                  <th>Total Amount</th>
+                  <th>Amount to Pay</th>
                   <th>Payment Status</th>
                   <th>Action</th>
                 </tr>
               </thead>
               <tbody>
-                {invoices.map((inv) => (
-                  <tr key={inv.id}>
-                    <td style={{ fontWeight: 700, color: 'var(--accent-primary)' }}>{inv.invoiceNumber}</td>
-                    <td>{inv.invoiceDate}</td>
-                    <td>Cust #{inv.customerId}</td>
-                    <td>₹{inv.laborCost ? Number(inv.laborCost).toLocaleString('en-IN') : '0'}</td>
-                    <td>₹{inv.partsCost ? Number(inv.partsCost).toLocaleString('en-IN') : '0'}</td>
-                    <td>₹{inv.tax ? Number(inv.tax).toLocaleString('en-IN') : '0'}</td>
-                    <td style={{ fontWeight: 700, fontSize: '1.05rem', color: 'var(--accent-primary)' }}>₹{inv.totalAmount ? Number(inv.totalAmount).toLocaleString('en-IN') : '0'}</td>
-                    <td>
-                      <span className={`status-badge status-${inv.paymentStatus}`}>{inv.paymentStatus}</span>
-                    </td>
-                    <td style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
-                      {inv.paymentStatus === 'PENDING' && (
-                        <Link to={`/payments?invoiceId=${inv.id}`} className="btn btn-primary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
-                          <CreditCard size={14} /> Pay Now
+                {filteredInvoices.map((inv) => {
+                  const cust = users[inv.customerId];
+                  const isUnpaid = inv.paymentStatus === 'PENDING';
+
+                  return (
+                    <tr 
+                      key={inv.id}
+                      style={{ 
+                        background: isUnpaid ? '#fffdf7' : 'transparent',
+                        borderLeft: isUnpaid ? '3px solid #d97706' : '3px solid transparent'
+                      }}
+                    >
+                      <td style={{ fontWeight: 700, color: 'var(--accent-primary)', whiteSpace: 'nowrap' }}>
+                        {inv.invoiceNumber}
+                      </td>
+                      <td style={{ whiteSpace: 'nowrap' }}>{inv.invoiceDate}</td>
+
+                      {/* Customer Name & ID */}
+                      <td>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: '0.45rem' }}>
+                          <div 
+                            style={{ 
+                              width: '28px', 
+                              height: '28px', 
+                              borderRadius: '50%', 
+                              background: isUnpaid ? '#fef3c7' : 'var(--accent-blue-subtle)', 
+                              color: isUnpaid ? '#b45309' : 'var(--accent-primary)',
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                              fontWeight: 700,
+                              fontSize: '0.75rem',
+                              flexShrink: 0
+                            }}
+                          >
+                            {cust?.name ? cust.name.charAt(0).toUpperCase() : 'C'}
+                          </div>
+                          <div>
+                            <strong style={{ color: 'var(--text-primary)', display: 'block', fontSize: '0.9rem' }}>
+                              {cust?.name || `Customer #${inv.customerId}`}
+                            </strong>
+                            <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
+                              Cust ID: #{inv.customerId}
+                            </span>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Phone Number with Click-to-Call */}
+                      <td>
+                        {cust?.phone ? (
+                          <a
+                            href={`tel:${cust.phone}`}
+                            style={{
+                              display: 'inline-flex',
+                              alignItems: 'center',
+                              gap: '0.35rem',
+                              fontSize: '0.85rem',
+                              color: isUnpaid ? '#b45309' : 'var(--accent-primary)',
+                              textDecoration: 'none',
+                              fontWeight: 600,
+                              background: isUnpaid ? '#fef3c7' : 'rgba(241, 245, 249, 0.7)',
+                              padding: '0.25rem 0.55rem',
+                              borderRadius: '4px',
+                              whiteSpace: 'nowrap'
+                            }}
+                            title="Click to call customer"
+                          >
+                            <Phone size={13} />
+                            <span>{cust.phone}</span>
+                          </a>
+                        ) : (
+                          <span style={{ fontSize: '0.78rem', color: 'var(--text-secondary)', fontStyle: 'italic' }}>
+                            Not Provided
+                          </span>
+                        )}
+                      </td>
+
+                      <td>₹{inv.laborCost ? Number(inv.laborCost).toLocaleString('en-IN') : '0'}</td>
+                      <td>₹{inv.partsCost ? Number(inv.partsCost).toLocaleString('en-IN') : '0'}</td>
+                      <td>₹{inv.tax ? Number(inv.tax).toLocaleString('en-IN') : '0'}</td>
+
+                      {/* Amount to Pay (Highlighted for Unpaid) */}
+                      <td>
+                        <div 
+                          style={{ 
+                            fontWeight: 800, 
+                            fontSize: '1.05rem', 
+                            color: isUnpaid ? '#b45309' : 'var(--accent-primary)',
+                            whiteSpace: 'nowrap'
+                          }}
+                        >
+                          ₹{inv.totalAmount ? Number(inv.totalAmount).toLocaleString('en-IN', { maximumFractionDigits: 2 }) : '0'}
+                        </div>
+                        {isUnpaid ? (
+                          <span 
+                            style={{ 
+                              display: 'inline-block', 
+                              fontSize: '0.72rem', 
+                              color: '#92400e', 
+                              background: '#fef3c7', 
+                              border: '1px solid #fde68a',
+                              padding: '0.15rem 0.45rem', 
+                              borderRadius: '4px', 
+                              fontWeight: 700, 
+                              marginTop: '0.2rem' 
+                            }}
+                          >
+                            ⚠️ Unpaid Balance
+                          </span>
+                        ) : (
+                          <span 
+                            style={{ 
+                              display: 'inline-block', 
+                              fontSize: '0.72rem', 
+                              color: '#047857', 
+                              background: '#ecfdf5', 
+                              border: '1px solid #a7f3d0',
+                              padding: '0.15rem 0.45rem', 
+                              borderRadius: '4px', 
+                              fontWeight: 600, 
+                              marginTop: '0.2rem' 
+                            }}
+                          >
+                            ✓ Paid in Full
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Payment Status Badge */}
+                      <td>
+                        <span className={`status-badge status-${inv.paymentStatus}`}>
+                          {inv.paymentStatus}
+                        </span>
+                      </td>
+
+                      {/* Action: Only Customers see Pay Now; Manager only sees Details */}
+                      <td style={{ display: 'flex', gap: '0.5rem', alignItems: 'center' }}>
+                        {user?.role === 'CUSTOMER' && isUnpaid && (
+                          <Link 
+                            to={`/payments?invoiceId=${inv.id}`} 
+                            className="btn btn-primary" 
+                            style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
+                          >
+                            <CreditCard size={14} /> Pay Now
+                          </Link>
+                        )}
+                        <Link 
+                          to={`/invoices/${inv.id}`} 
+                          className="btn btn-secondary" 
+                          style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}
+                        >
+                          <Eye size={14} /> Details
                         </Link>
-                      )}
-                      <Link to={`/invoices/${inv.id}`} className="btn btn-secondary" style={{ padding: '0.4rem 0.8rem', fontSize: '0.85rem' }}>
-                        <Eye size={14} /> Details
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

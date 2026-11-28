@@ -52,7 +52,12 @@ export const Login = () => {
         navigate('/book-service');
       }
     } catch (err) {
-      setError(err.response?.data?.message || 'Invalid credentials or login failed.');
+      const errorMsg =
+        err.response?.data?.message ||
+        (err.code === 'ERR_NETWORK' || !err.response
+          ? 'Network Error: Cannot connect to API Gateway (port 8080). Please ensure backend services are running.'
+          : 'Invalid credentials or login failed.');
+      setError(errorMsg);
     } finally {
       setSubmitting(false);
     }
