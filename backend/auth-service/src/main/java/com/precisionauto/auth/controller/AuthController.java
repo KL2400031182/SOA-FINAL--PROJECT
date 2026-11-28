@@ -2,6 +2,8 @@ package com.precisionauto.auth.controller;
 
 import com.precisionauto.auth.dto.AuthResponse;
 import com.precisionauto.auth.dto.LoginRequest;
+import com.precisionauto.auth.dto.MessageResponse;
+import com.precisionauto.auth.dto.RefreshRequest;
 import com.precisionauto.auth.dto.RegisterRequest;
 import com.precisionauto.auth.dto.UserDto;
 import com.precisionauto.auth.entity.Role;
@@ -37,9 +39,35 @@ public class AuthController {
         return ResponseEntity.ok(response);
     }
 
+    /**
+     * Refresh endpoint — exchange a still-valid access token for a new one.
+     * The old token is immediately blacklisted (token rotation).
+     * POST /auth/refresh  Body: { "token": "<current_jwt>" }
+     */
+    @PostMapping("/refresh")
+    public ResponseEntity<AuthResponse> refresh(@RequestBody RefreshRequest request) {
+        AuthResponse response = authService.refreshToken(request.getToken());
+        return ResponseEntity.ok(response);
+    }
+
+    /**
+     * Logout endpoint — blacklist the current token so it can no longer be used.
+     * POST /auth/logout   Header: Authorization: Bearer <token>
+     */
+    @PostMapping("/logout")
+    public ResponseEntity<MessageResponse> logout(
+            @RequestHeader(value = "Authorization", required = false) String authHeader) {
+        if (authHeader != null && authHeader.startsWith("Bearer ")) {
+            String token = authHeader.substring(7).trim();
+            authService.logout(token);
+        }
+        return ResponseEntity.ok(new MessageResponse("Logged out successfully. Token has been invalidated."));
+    }
+
     @GetMapping("/me")
-    public ResponseEntity<UserDto> getCurrentUser(@RequestHeader(value = "Authorization", required = false) String authHeader,
-                                                  @RequestHeader(value = "X-User-Email", required = false) String gatewayEmail) {
+    public ResponseEntity<UserDto> getCurrentUser(
+            @RequestHeader(value = "Authorization", required = false) String authHeader,
+            @RequestHeader(value = "X-User-Email", required = false) String gatewayEmail) {
         String email = gatewayEmail;
         if (email == null && authHeader != null && authHeader.startsWith("Bearer ")) {
             String token = authHeader.substring(7);
@@ -78,3 +106,4 @@ public class AuthController {
         return ResponseEntity.noContent().build();
     }
 }
+

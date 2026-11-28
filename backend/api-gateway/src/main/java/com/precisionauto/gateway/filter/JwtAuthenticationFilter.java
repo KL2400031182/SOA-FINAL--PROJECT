@@ -33,6 +33,8 @@ public class JwtAuthenticationFilter implements GlobalFilter, Ordered {
     private static final List<String> EXCLUDED_PATHS = List.of(
             "/auth/login",
             "/auth/register",
+            "/auth/refresh",
+            "/auth/logout",
             "/eureka",
             "/actuator"
     );

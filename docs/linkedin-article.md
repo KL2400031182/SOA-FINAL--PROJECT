@@ -124,6 +124,11 @@ When a technician marks an appointment as `COMPLETED`:
 - Automated SMS / Email notifications via AWS SNS / Twilio upon service completion.
 - Payment Gateway integration (Stripe / Razorpay).
 
+### GitHub Repository & Source Code
+
+Explore the full open-source codebase, architecture documentation, and setup instructions on GitHub:
+🔗 **GitHub Repository:** [https://github.com/KL2400031182/SOA-FINAL--PROJECT](https://github.com/KL2400031182/SOA-FINAL--PROJECT)
+
 ---
 
 #PrecisionAutoCare #Microservices #SpringBoot #Java21 #ReactJS #SystemDesign #SoftwareArchitecture #DTI #CloudNative

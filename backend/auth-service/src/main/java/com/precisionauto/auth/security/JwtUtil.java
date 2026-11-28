@@ -66,4 +66,30 @@ public class JwtUtil {
             return false;
         }
     }
+
+    /**
+     * Returns the token expiry as epoch-seconds (for blacklist TTL).
+     */
+    public long getExpirationEpochSecond(String token) {
+        return extractClaims(token).getExpiration().toInstant().getEpochSecond();
+    }
+
+    /**
+     * Re-issues a new access token for the same user identity found in oldToken.
+     * Caller must validate the old token first.
+     */
+    public String refreshToken(String oldToken) {
+        Claims claims = extractClaims(oldToken);
+        String email = claims.getSubject();
+
+        // Reconstruct a minimal User-like object just for generateToken
+        com.precisionauto.auth.entity.User stub = new com.precisionauto.auth.entity.User();
+        stub.setId(((Number) claims.get("userId")).longValue());
+        stub.setEmail(email);
+        stub.setName(email);
+        stub.setPassword("");
+        stub.setRole(com.precisionauto.auth.entity.Role.valueOf(
+                String.valueOf(claims.get("role"))));
+        return generateToken(stub);
+    }
 }

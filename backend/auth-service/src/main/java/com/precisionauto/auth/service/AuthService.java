@@ -11,6 +11,8 @@ import java.util.List;
 public interface AuthService {
     AuthResponse register(RegisterRequest request);
     AuthResponse login(LoginRequest request);
+    AuthResponse refreshToken(String oldToken);
+    void logout(String token);
     UserDto getCurrentUser(String email);
     UserDto getUserById(Long id);
     List<UserDto> getAllUsers();

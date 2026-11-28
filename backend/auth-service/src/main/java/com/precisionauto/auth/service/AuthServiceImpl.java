@@ -11,6 +11,7 @@ import com.precisionauto.auth.exception.ResourceNotFoundException;
 import com.precisionauto.auth.exception.UserAlreadyExistsException;
 import com.precisionauto.auth.repository.UserRepository;
 import com.precisionauto.auth.security.JwtUtil;
+import com.precisionauto.auth.security.TokenBlacklist;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
@@ -23,11 +24,14 @@ public class AuthServiceImpl implements AuthService {
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtUtil jwtUtil;
+    private final TokenBlacklist tokenBlacklist;
 
-    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder, JwtUtil jwtUtil) {
+    public AuthServiceImpl(UserRepository userRepository, PasswordEncoder passwordEncoder,
+                           JwtUtil jwtUtil, TokenBlacklist tokenBlacklist) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtUtil = jwtUtil;
+        this.tokenBlacklist = tokenBlacklist;
     }
 
     @Override
@@ -62,6 +66,35 @@ public class AuthServiceImpl implements AuthService {
 
         String token = jwtUtil.generateToken(user);
         return new AuthResponse(token, user.getId(), user.getName(), user.getEmail(), user.getRole());
+    }
+
+    @Override
+    public AuthResponse refreshToken(String oldToken) {
+        if (!jwtUtil.isTokenValid(oldToken)) {
+            throw new InvalidCredentialsException("Token is expired or invalid. Please log in again.");
+        }
+        if (tokenBlacklist.isBlacklisted(oldToken)) {
+            throw new InvalidCredentialsException("Token has been revoked. Please log in again.");
+        }
+        // Blacklist the old token immediately (rotation)
+        tokenBlacklist.blacklist(oldToken, jwtUtil.getExpirationEpochSecond(oldToken));
+        // Issue new token
+        String newToken = jwtUtil.refreshToken(oldToken);
+        // Reconstruct response from claims
+        io.jsonwebtoken.Claims claims = jwtUtil.extractClaims(newToken);
+        Long userId = ((Number) claims.get("userId")).longValue();
+        String email = claims.getSubject();
+        Role role = Role.valueOf(String.valueOf(claims.get("role")));
+        User user = userRepository.findByEmail(email)
+                .orElseThrow(() -> new ResourceNotFoundException("User not found"));
+        return new AuthResponse(newToken, userId, user.getName(), email, role);
+    }
+
+    @Override
+    public void logout(String token) {
+        if (token != null && !token.isBlank() && jwtUtil.isTokenValid(token)) {
+            tokenBlacklist.blacklist(token, jwtUtil.getExpirationEpochSecond(token));
+        }
     }
 
     @Override
